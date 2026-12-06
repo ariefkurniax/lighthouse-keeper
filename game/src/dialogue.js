@@ -1,0 +1,381 @@
+// dialogue.js — every spoken line in "The Lighthouse Keeper's Last Night".
+//
+// One job: the writing. Examine lines are state-dependent (a hotspot says
+// different things as the night unfolds); use-lines give EVERY inventory item
+// a specific, hand-written response on EVERY hotspot, so the player never
+// meets a generic shrug where a real line exists. puzzles.js owns the state
+// changes; this file only decides what is said. Pure data + pure functions,
+// importable in Node for the perfection gate.
+
+export const ELIAS = 'Elias the Keeper';
+export const RADIO = 'Radio — Coast Guard';
+export const NARRATOR = 'Narrator';
+export const CAT = 'Marmalade the Cat';
+
+const e = (text) => ({ speaker: ELIAS, text });
+const n = (text) => ({ speaker: NARRATOR, text });
+const r = (text) => ({ speaker: RADIO, text });
+const c = (text) => ({ speaker: CAT, text });
+
+// ---------------------------------------------------------------------------
+// Examine lines. Each returns an array of dialogue beats for the current
+// state. Every branch is reachable in some playthrough (gate-verified).
+// ---------------------------------------------------------------------------
+export function examineLine(id, s) {
+  const f = s.flags, t = s.taken;
+  switch (id) {
+    case 'lamp':
+      if (f.lampLit) return [e('There she burns — steady as a heartbeat. Forty years, and she has never once let me down.')];
+      if (f.lampFilled && f.lensClean) return [e('Oil in the tank, lens polished bright. All she wants now is a flame.')];
+      if (f.lampFilled) return [e('The tank is full, but that lens is filmed with salt. A dirty lens makes a dim light — and dim lights drown ships.')];
+      if (f.lensClean) return [e('The lens shines, but the tank is bone dry. No oil, no light. The oil can lives in the cabinet.')];
+      return [e('The great lamp. Cold, dark, and — judging by that gauge — thirsty. She needs oil, a clean lens, and a match, in that order.')];
+    case 'lens':
+      if (f.lampLit) return [e('Every prism throws the light a little further. Beautiful, isn\'t she?')];
+      if (f.lensClean) return [e('Polished to a mirror shine. You could signal the moon with this.')];
+      return [e('Salt film on every prism. One wipe with the lens cloth and she\'ll sing again.')];
+    case 'logbook':
+      if (f.stormKnown && f.keyHint) return [e('Storm warning, Meridian due tonight, spare key under the mat. Past Elias writes a tidy log. Present Elias had better move.')];
+      return [
+        n('The logbook lies open at today\'s page, in Elias\'s own careful hand.'),
+        e('"Barometer falling fast. Storm by midnight. SS Meridian due past the point tonight — lamp MUST be lit." Well. That settles my evening.'),
+        e('And here, underlined twice: "Spare cabinet key under the cottage mat, as always." As always. Some habits save lives.'),
+      ];
+    case 'radio':
+      if (f.lampLit) return [r('—all stations, the point light is burning bright and true. Meridian, you are clear of the rocks. Repeat, clear of the rocks.'), e('Hear that? That\'s the sound of a ship going home.')];
+      if (f.stormKnown) return [r('—storm warning remains in force for the point. All vessels, keep well clear of the rocks until the light is shown.'), e('Until the light is shown. That\'s me. That\'s my whole job, right there.')];
+      return [
+        n('The radio crackles, then a voice rides in over the static.'),
+        r('—Coast Guard to all stations: severe storm warning for the point tonight. SS Meridian, your course takes you past the rocks. The lighthouse will show its light.'),
+        e('The Meridian. Past the rocks, in this weather, with my lamp dark. Not on my watch. Not on my last night.'),
+      ];
+    case 'telescope':
+      if (f.lampLit) return [e('There she is — the Meridian, turning away from the rocks, safe in the beam. That\'s a sight worth forty years.')];
+      if (f.stormKnown) return [e('Through the rain I can just make her out — the Meridian, lights low, feeling her way toward the point. She\'s counting on me.')];
+      return [e('Nothing but rain and whitecaps. The sea is putting on its angry face tonight.')];
+    case 'cabinet':
+      if (f.cabinetOpen && t.oil && t.matches) return [e('Empty but for dust and good intentions. Everything useful is already in my pockets.')];
+      if (f.cabinetOpen) return [e('Open at last. Oil can, matches — the whole evening in one cupboard.')];
+      if (f.cabinetUnlocked) return [e('Unlocked. One pull and we\'re in business.')];
+      if (f.keyHint) return [e('Locked, of course. And the spare key is under the cottage mat — "as always." Down I go.')];
+      return [e('Locked tight. The oil and matches live in here, and the key is… somewhere sensible. The logbook would know.')];
+    case 'oil':
+      return [e('The oil can. Heavy, sloshing, exactly what a thirsty lamp dreams of.')];
+    case 'matches':
+      return [e('A tin of matches, dry as a sermon. One good strike is all the lamp asks.')];
+    case 'window':
+      if (f.lampLit) return [e('The beam sweeps the water, and out there the Meridian rides safe. Now — down to the dock, and signal her clear.')];
+      if (f.stormKnown) return [e('Rain hammering the glass, and somewhere out in that black water, a ship full of people trusting my light. No pressure, Elias.')];
+      return [e('The storm is leaning on the glass like it wants in. It can wait its turn.')];
+    case 'stairsDown':
+      return [n('The iron stair spirals down to the cottage below.')];
+    case 'mat':
+      if (t.key) return [e('Just a mat now. It kept my secret for years — the key under it, "as always."')];
+      if (f.matLifted) return [e('There it is, gleaming dully in the lamplight. The spare key. Take it, Elias.')];
+      return [e('The old doormat. Forty years of muddy boots, and one small secret underneath.')];
+    case 'key':
+      return [e('The spare cabinet key. Cold, heavy, and suddenly the most important object in the world.')];
+    case 'fireplace':
+      return [e('A good fire. It asks for nothing but logs, and gives back the whole room. There\'s a lesson in that, somewhere.')];
+    case 'kettle':
+      return [e('The kettle hums on the hearth. Tea can wait — the Meridian can\'t. Though… one cup never sank a ship. No. Focus, Elias.')];
+    case 'photograph':
+      if (f.photoSeen) return [e('Mara, laughing on this very dock, summer of \'79. "Keep the light, love." I have, Mara. Every night. Including this one.')];
+      return [
+        n('A photograph in a tin frame: a young woman laughing on the dock, hair full of wind.'),
+        e('Mara. Summer of \'79, the year we took this light together. "Keep the light, love," she said. Well then. Let\'s keep it.'),
+      ];
+    case 'cat':
+      if (f.catFed) return [c('Purrrr. Purrrr. Purrrr.'), e('Fed, warm, and entirely unbothered by the storm. Marmalade has the right idea about most things.')];
+      if (t.sardine) return [c('Mrrp? Mrrp!'), e('Yes, yes, I have the sardines. Hold on, your majesty — one small apocalypse first. Or… fine. Quickly.')];
+      return [c('Mrrp.'), e('Marmalade. Resident supervisor. She\'s pretending not to be hungry, which means she is extremely hungry. There are sardines in the cupboard.')];
+    case 'shelf':
+      if (t.cloth) return [e('The shelf holds twine, a spare wick, and forty years of "might come in handy." The cloth was the handy one.')];
+      return [e('On the shelf: the lens cloth, folded with more care than my Sunday shirt. A clean lens is a kind lens.')];
+    case 'cloth':
+      return [e('The lens cloth — soft as breath, kept for one job only. The prisms up top are waiting.')];
+    case 'cupboard':
+      if (t.sardine) return [e('Tea, biscuits, and a tin-shaped gap where the sardines were. Marmalade approves of this arrangement.')];
+      return [e('The cupboard: tea, biscuits, and one tin of sardines with Marmalade\'s name written all over it. Literally. I labelled it.')];
+    case 'sardine':
+      return [e('Sardines. To a cat, currency. To a keeper, a bribe for the supervisor.')];
+    case 'doorOut':
+      return [n('The cottage door, and beyond it the dock, the rain, and the whole loud sea.')];
+    case 'stairsUp':
+      return [n('Up the iron stair to the lamp room, where the work is.')];
+    case 'boat':
+      return [e('The rowboat, hauled up and lashed down. She\'s weathered worse than this. So have I, come to that.')];
+    case 'gull':
+      return [e('The gull regards me with one yellow eye. We have an understanding: he judges, I endure.')];
+    case 'rocks':
+      if (t.shell) return [e('Wet rocks, white foam, and the sea doing its impression of an argument.')];
+      return [e('Between the rocks, something pale and perfect: a shell, washed up by the storm like a small gift.')];
+    case 'shell':
+      return [e('A perfect spiral shell, pink as dawn. Forty years of storms, and the sea still leaves presents.')];
+    case 'ship':
+      if (f.lampLit) return [e('The Meridian, lit by my beam, turning for safe water. One signal from the flag pole and she\'ll know she\'s clear. Do it, Elias.')];
+      if (f.stormKnown) return [e('There — her lights, low in the rain, creeping toward the point. She can\'t see the rocks. She needs my light, and she needs it soon.')];
+      return [e('Lights on the water, far off. A ship, feeling her way in the dark. That\'s what the light is for.')];
+    case 'flagpole':
+      if (f.lampLit) return [e('The signal halyard. One hoist of the lamp-signal and the Meridian knows the way is safe. Ready when I am.')];
+      return [e('The signal flag pole. On a night like this, flags are just wet laundry. What that ship needs is light.')];
+    case 'doorIn':
+      return [n('Back into the cottage, out of the rain.')];
+    default:
+      return [e('Hm.')];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Success lines: the right item on the right hotspot (puzzles.js applies the
+// matching state change). Refusal variants for the lamp live here too.
+// ---------------------------------------------------------------------------
+export const SUCCESS = {
+  unlockCabinet: [e('The key turns with a sound like a small, satisfied sigh. Unlocked.')],
+  fillLamp: [e('Oil glugs into the tank, and the gauge climbs like it\'s proud of itself. Full.')],
+  cleanLens: [n('Round and round the prisms, until the salt film gives up and the glass shines.'), e('There. Clean enough to read by, bright enough to steer by.')],
+  lightLamp: [n('One match. One breath held. And then — light, pouring out over the black water like it was never gone.'), e('Burn, old girl. Burn like you mean it.')],
+  lampDry: [e('Strike a match over a dry wick and all you get is a sad little flare. Oil first — the can is in the cabinet.')],
+  lampDirty: [e('Light her now and she\'d glow like a candle in a jar. Clean the lens first — cloth, cottage shelf.')],
+  feedCat: [c('Mrrp! Nom. Nom. Purrrr.'), e('There. Sardines for the supervisor. The storm can wait thirty seconds for that face.')],
+  signalShip: [n('The signal rises, the horn answers — two long blasts — and the Meridian turns away from the rocks into safe water.')],
+};
+
+// ---------------------------------------------------------------------------
+// Use-lines: USE[hotspot][item] for every non-success combination. Written
+// one by one; puzzles.js falls back to a plain line only if a pair is
+// missing, and the gate proves none are.
+// ---------------------------------------------------------------------------
+export const USE = {
+  lamp: {
+    key: 'The key opens cabinets, not lamps. Though if the lamp had a lock, I\'d have lost that key too.',
+    cloth: 'Wiping the lamp\'s base makes it prettier, not brighter. The lens is the part that wants the cloth.',
+    shell: 'A shell against the lamp housing. It sounds like the sea, which is lovely, and entirely unhelpful.',
+    sardine: 'Sardines in the lamp? The light would smell of fish and attract every gull on the coast. No.',
+  },
+  lens: {
+    key: 'Scratching the lens with a key would end my career and possibly the evening. No.',
+    oil: 'Oil on the lens? That\'s the opposite of clean. The oil goes in the tank, the cloth goes on the glass.',
+    matches: 'A match near the lens just shows me the salt film more clearly. Cloth first, flame later.',
+    shell: 'Polishing prisms with a shell. The shell objects, the lens objects, I object.',
+    sardine: 'Fish oil is not lens polish, whatever the gulls may claim.',
+  },
+  logbook: {
+    key: 'The logbook has no lock. It has something better: instructions from a man who knew me well. Me.',
+    oil: 'Oil on the logbook would ruin forty years of handwriting. Some of it is even legible.',
+    matches: 'Burning the logbook? It\'s the only one who talks to me up here. Present company excepted.',
+    cloth: 'Dusting the logbook. It looks grateful. It also looks exactly the same.',
+    shell: 'A shell on the logbook page — a paperweight with a past. The page still says: light the lamp.',
+    sardine: 'Sardines on the logbook. The ink would run, and so would I, from the smell.',
+  },
+  radio: {
+    key: 'The radio doesn\'t take keys. It takes batteries and patience, and I\'m short on both.',
+    oil: 'Oiling the radio would make it slippery, not louder. The static is fine as it is.',
+    matches: 'No. The radio is my only link to the Coast Guard, and I am not setting it on fire for warmth.',
+    cloth: 'A quick dust of the radio. The Coast Guard sounds marginally cleaner already.',
+    shell: 'Holding a shell to the radio: now I can hear the sea in stereo.',
+    sardine: 'The radio has no opinions about sardines. Marmalade, however, is forming several.',
+  },
+  telescope: {
+    key: 'The telescope doesn\'t lock. It just fogs up at the worst moments, like the rest of us.',
+    oil: 'Oil on the telescope lens — I\'d see the storm in a golden blur. Hard pass.',
+    matches: 'A match by the eyepiece. Now I can see my own eyebrow, magnified. Wonderful.',
+    cloth: 'The telescope lens could use a wipe… but this cloth is spoken for. The big lens comes first.',
+    shell: 'A shell on the telescope. The view is unchanged, but now it has a hat.',
+    sardine: 'Sardines and optics do not mix. Somewhere, a gull is taking notes.',
+  },
+  cabinet: {
+    oil: 'Putting the oil back? The lamp is thirsty and the night is short. Keep hold of it.',
+    matches: 'The matches live in the cabinet, but they\'re mine now. The lamp has first claim.',
+    cloth: 'Wiping the cabinet door. It\'s a door, Elias. The lens is upstairs being salted.',
+    shell: 'A shell in the cabinet. Future keepers will wonder. Let them.',
+    sardine: 'Sardines in the cabinet would perfume the oil and matches. Marmalade would move in. No.',
+  },
+  oil: {
+    oil: 'The oil can, regarded by its owner. Still full of purpose. The lamp is upstairs, thirsty.',
+    key: 'The key doesn\'t open the oil can. The can opens with a twist and a grunt, like everything else here.',
+    matches: 'A lit match near an open oil can — that\'s not a plan, that\'s a headline. Put those away.',
+    cloth: 'Wiping the oil can with the lens cloth. Absolutely not. That cloth touches glass, nothing else.',
+    shell: 'A shell beside the oil can. Two of the sea\'s gifts, one flammable.',
+    sardine: 'Sardines by the oil can. Somewhere a recipe is being invented against my will.',
+  },
+  matches: {
+    matches: 'The match tin, contemplated. Dry, rattly, ready. The lamp wick is the appointment.',
+    key: 'The match tin has no lock. It has a lid, a rattle, and a purpose.',
+    oil: 'Oil and matches, together at last — but not here. At the lamp, in the proper order.',
+    cloth: 'Drying the match tin with the lens cloth. The tin is dry. The cloth has a date with a lens.',
+    shell: 'A shell on the match tin. Decorative. The matches remain unimpressed.',
+    sardine: 'Sardines and matches. A candlelit dinner for one cat, perhaps. Not tonight.',
+  },
+  window: {
+    key: 'The window latch takes a thumb, not a key. And I\'m not opening it to this storm.',
+    oil: 'Oil on the window would blur the one view I have of the Meridian. No.',
+    matches: 'A match at the window — a tiny light, answering the dark. Poetic. Useless. The lamp is the answer.',
+    cloth: 'Wiping the inside of the glass. The rain outside laughs at my efforts.',
+    shell: 'A shell on the sill. It watches the storm with me. Good company, shells.',
+    sardine: 'Sardines at the window. The gulls outside are already interested. Absolutely not.',
+  },
+  stairsDown: {
+    key: 'The stairs don\'t lock. They just creak in a judgmental way.',
+    oil: 'Oil on the iron stairs — a shortcut to the bottom, and to the hospital. No.',
+    matches: 'A match to light the stairwell. My lantern does that job without the drama.',
+    cloth: 'Dusting the handrail. Forty years of keepers thank me. The lens still waits.',
+    shell: 'A shell on the stairs is a trip hazard with a view. Pocket it properly.',
+    sardine: 'Sardines on the stairs. Marmalade would find them in the dark. Marmalade finds everything.',
+  },
+  mat: {
+    key: 'Putting the key back under the mat? "As always" has limits, and tonight is one of them.',
+    oil: 'Oil on the mat — a skating rink at my own front door. The storm provides enough hazards.',
+    matches: 'Setting fire to the doormat. The one thing standing between me and the mud. No.',
+    cloth: 'Wiping the mat with the lens cloth. The mat has seen things. The cloth must stay innocent.',
+    shell: 'A shell under the mat. Future me will be confused. Present me has a lamp to light.',
+    sardine: 'Sardines under the mat — Marmalade would excavate the whole doorway by morning.',
+  },
+  key: {
+    key: 'The key, considered. One key, one cabinet, one evening. Simple tools, serious work.',
+    oil: 'Oiling the key. It turns fine. It\'s the cabinet that needs convincing, and it\'s already convinced.',
+    matches: 'Heating the key with a match. A warm key opens nothing extra.',
+    cloth: 'Polishing the key. It gleams. It also still only opens one cabinet.',
+    shell: 'Key, meet shell. You two will get along. Neither of you lights a lamp.',
+    sardine: 'Sardines on the key. Now the cabinet will smell of fish forever. Wonderful.',
+  },
+  fireplace: {
+    key: 'The key in the fire? It would come out hot and still only open the cabinet. Pointless and painful.',
+    oil: 'Oil on the fire — that\'s not warmth, that\'s a bonfire with ambitions. The lamp needs this oil.',
+    matches: 'The fire is already lit, and honestly it\'s showing off.',
+    cloth: 'The lens cloth near open flame. I can hear Mara tutting from 1979. No.',
+    shell: 'A shell by the hearth to warm. It\'s a shell, Elias. It has no opinions about temperature.',
+    sardine: 'Grilling the sardines? Marmalade prefers them as nature intended: from the tin, immediately.',
+  },
+  kettle: {
+    key: 'The kettle takes water and time, not keys. Though it does whistle in a key of its own.',
+    oil: 'Oil in the kettle — tea that could power a lamp. Tempting. No.',
+    matches: 'The kettle sits on a lit hearth. It needs no encouragement.',
+    cloth: 'Wiping the kettle. It shines. The tea remains theoretical.',
+    shell: 'A shell in the kettle. The tea would taste of the sea, which some people pay extra for.',
+    sardine: 'Sardine tea. Even Marmalade would decline, and she declines nothing.',
+  },
+  photograph: {
+    key: 'The frame has no lock. It has Mara, laughing. That\'s enough.',
+    oil: 'Oil on Mara\'s photograph? She\'d haunt me, and she\'d be right to.',
+    matches: 'No flame comes near that photograph. Some things you keep safe from every storm.',
+    cloth: 'A gentle wipe of the glass. There. She\'s laughing at me again. Good.',
+    shell: 'A shell by Mara\'s photograph. She collected them on this dock. She\'d like this one.',
+    sardine: 'Sardines by the photograph. Mara would have fed the cat first too. She usually did.',
+  },
+  cat: {
+    key: 'Marmalade has no use for keys. Doors open for her by sheer expectation.',
+    oil: 'Oiling the cat. She would never forgive me, and she keeps records.',
+    matches: 'A match near Marmalade? She\'d light the curtains out of spite. No.',
+    cloth: 'Wiping the cat with the lens cloth. She permits it for exactly one second. Generous.',
+    shell: 'Marmalade sniffs the shell, decides it is not food, and files it under "later."',
+  },
+  shelf: {
+    key: 'The shelf has no lock. It has twine, a wick, and my better intentions.',
+    oil: 'Oil on the shelf — everything up there would slide off in a slow, tragic parade.',
+    matches: 'Matches near the shelf of "might come in handy." That\'s how handy becomes firewood.',
+    cloth: 'Putting the cloth back? The lens is still wearing its salt coat. Keep it.',
+    shell: 'A shell on the shelf, among the twine and wicks. It fits right in.',
+    sardine: 'Sardines on the shelf. Marmalade can reach the shelf. Marmalade can reach everywhere.',
+  },
+  cloth: {
+    cloth: 'The cloth, folded and refolded. Soft as breath. The lens is waiting for exactly this.',
+    key: 'The key and the cloth. One opens, one polishes. A complete toolkit, almost.',
+    oil: 'Oil on the lens cloth — that\'s not cleaning, that\'s sabotage. The cloth stays pure.',
+    matches: 'A match near the cloth. The cloth is flammable and irreplaceable. Away with that.',
+    shell: 'Wrapping the shell in the cloth. Cosy. The lens, meanwhile, remains salty.',
+    sardine: 'Sardines on the lens cloth. The lens would smell of fish and shine of nothing. No.',
+  },
+  cupboard: {
+    key: 'The cupboard opens with a pull and a creak. No key required, no dignity either.',
+    oil: 'Oil in the cupboard — the biscuits would never recover.',
+    matches: 'Matches in the cupboard, next to the tea. A small domestic hazard. Keep them in my pocket.',
+    cloth: 'Wiping the cupboard door. It creaks in a cleaner key now.',
+    shell: 'A shell in the cupboard. The biscuits make room. They always do.',
+    sardine: 'Putting the sardines back? Marmalade saw me take them. There is no putting back.',
+  },
+  sardine: {
+    sardine: 'The sardines, contemplated. Marmalade\'s whole economy, in one tin.',
+    key: 'The sardine tin opens with its own little key. Even tins have their keepers.',
+    oil: 'Oil on the sardines — they\'re already preserved in it. Gilding the lily, fish edition.',
+    matches: 'Warming the sardines. Marmalade prefers them cold and immediate.',
+    cloth: 'Wiping the sardine tin. It gleams. Marmalade remains unimpressed by gleam.',
+    shell: 'Shell, meet sardines. One is a keepsake, one is a bribe. Both are coming with me.',
+  },
+  doorOut: {
+    key: 'The cottage door has no lock worth the name. Out here, the weather is the security.',
+    oil: 'Oil on the door hinges. They\'d stop creaking, and I\'d lose my early-warning system.',
+    matches: 'A match at the door, in this wind. The wind wins. The wind always wins.',
+    cloth: 'Wiping the door. The rain will undo it in a minute. Let the rain have this one.',
+    shell: 'A shell by the door. A small pale guard. The storm respects it not at all.',
+    sardine: 'Sardines at the door — Marmalade would stage a sit-in. She nearly did last winter.',
+  },
+  stairsUp: {
+    key: 'The stairs up don\'t lock either. Up is where the work is.',
+    oil: 'Oil on these stairs too? I\'m determined to fall down something tonight, apparently. No.',
+    matches: 'A match on the stairwell. My lantern and I have an arrangement. It works.',
+    cloth: 'Dusting the banister on the way up. Mara would approve. The lens approves more.',
+    shell: 'A shell on the stairs up. A trip hazard, ascending. Pocket it.',
+    sardine: 'Sardines on the stairs. Marmalade commutes these stairs. There would be an incident.',
+  },
+  boat: {
+    key: 'The boat has no lock. She has lashings, and my respect.',
+    oil: 'Oil on the boat\'s hull — she\'s hauled out for the storm, not launched. Save the oil for the lamp.',
+    matches: 'A match near a wooden boat in a storm. The boat and I both decline.',
+    cloth: 'Wiping down the boat. She appreciates it. The lens needs this cloth more.',
+    shell: 'A shell in the boat. A passenger. She\'s carried stranger cargo.',
+    sardine: 'Sardines in the boat — the gull is watching. The gull is always watching.',
+  },
+  gull: {
+    key: 'Offering the gull a key. He considers it, decides it isn\'t food, and judges me harder.',
+    oil: 'Oiling the gull. He is already waterproof and extremely smug about it.',
+    matches: 'A match near the gull. He has seen storms, fires, and me. He is unmoved.',
+    cloth: 'Wiping the gull. He permits nothing. He is a feathered landlord.',
+    shell: 'The gull inspects the shell, finds it inedible, and loses interest in record time.',
+    sardine: 'Sardines for the gull? Marmalade has first claim, and she has lawyers. (She is the lawyers.)',
+  },
+  rocks: {
+    key: 'The key among the rocks. A fine place to lose it forever. Pocket, Elias.',
+    oil: 'Oil on the rocks — the sea has enough troubles without my help.',
+    matches: 'A match on wet rocks in a storm. The sea applauds sarcastically.',
+    cloth: 'Wiping the rocks. The tide will re-wet them out of professional pride.',
+    shell: 'Putting the shell back among the rocks? No. The sea gave it to me. Finders keepers, keepers keep.',
+    sardine: 'Sardines on the rocks. Every gull on the coast just felt a disturbance.',
+  },
+  shell: {
+    shell: 'The shell, held to my ear. The sea inside it sounds calmer than the sea outside. Take notes, sea.',
+    key: 'Key and shell, the night\'s two small treasures. Only one of them opens anything.',
+    oil: 'Oil on the shell. It shines. It was already perfect. Put the oil away.',
+    matches: 'A match by the shell — now it glows like a tiny lantern. Lovely. Useless. Lovely.',
+    cloth: 'Polishing the shell with the lens cloth. The shell is thrilled. The lens is still salty.',
+    sardine: 'Shell and sardines. The sea\'s whole gift shop, in my pockets.',
+  },
+  ship: {
+    key: 'Waving a key at the Meridian. She cannot see it. She can barely see the rocks. Light, Elias. Light.',
+    oil: 'The oil belongs in my lamp, not waved at a ship. Though the thought is nautical.',
+    matches: 'A single match against this dark — the Meridian needs the great lamp, not a candle\'s cousin.',
+    cloth: 'Waving the cloth at the ship. She\'d need a telescope and a sense of humour. Light first.',
+    shell: 'Holding the shell up to the ship. Even the sea can\'t hear her through this. The lamp, Elias.',
+    sardine: 'Sardines for a ship. The Meridian runs on coal and courage, not fish. Light the lamp.',
+  },
+  flagpole: {
+    key: 'The halyard takes a knot, not a key. And signals want light behind them tonight.',
+    oil: 'Oiling the halyard. It runs fine. What it needs is a lit lamp to signal about.',
+    matches: 'A match at the flag pole — a signal of one small flame. The Meridian needs the real thing.',
+    cloth: 'Wiping the halyard. It\'s wet rope, Elias. The lens is the priority.',
+    shell: 'A shell at the base of the flag pole. A tiny monument. The ship still needs light.',
+    sardine: 'Sardines at the flag pole. The gull approves. The Coast Guard would not.',
+  },
+  doorIn: {
+    key: 'The cottage door, from outside. Still no lock. Still no need.',
+    oil: 'Oil on the hinges from this side. The creak is load-bearing. Leave it.',
+    matches: 'A match at the door in this wind. We\'ve established how this ends.',
+    cloth: 'Wiping the door in the rain. A Sisyphean task, and I have a lamp to light.',
+    shell: 'A shell by the doorstep. Home, marked in pink spiral.',
+    sardine: 'Sardines at the door. Marmalade can smell them through oak. She\'s already coming.',
+  },
+};
+
+// Plain fallback — unreachable when USE is complete (gate proves coverage),
+// kept so a future hotspot can never crash the dialogue box.
+export const FALLBACK = 'That won\'t help here. Think, Elias. What does the light need?';

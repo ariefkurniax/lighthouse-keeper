@@ -1,0 +1,162 @@
+// render.js — state becomes pixels.
+//
+// One job: draw the current game state into the DOM. The stage SVG is
+// rebuilt from scenes.js whenever state changes (it is a pure function of
+// state), hotspot rectangles and markers are laid over it, the keeper is
+// positioned, and the inventory strip, objective line, and star counter are
+// refreshed. Walking animation lives here too: it is presentation only —
+// the logic in puzzles.js has already decided what happens.
+
+import { stageSVG, keeperSVG, winSVG } from './scenes.js';
+import { visibleHotspots, SCENES } from './hotspots.js';
+import { ITEMS, ITEM_ICONS } from './inventory.js';
+import { objective, stars } from './puzzles.js';
+
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+export const view = {
+  keeperX: 640,
+  facing: 1,
+  walking: false,
+  focusIndex: -1,
+  labelsAlways: false, // screenshot mode: every hotspot label visible
+};
+
+let walkAnim = null;
+
+/** Keeper feet baseline per scene (stage coordinates). */
+const FEET_Y = { lamp: 648, cottage: 648, dock: 652 };
+
+export function renderAll(state) {
+  $('stageHost').innerHTML = stageSVG(state);
+  drawKeeper(state);
+  drawHotspots(state);
+  renderTopbar(state);
+  renderInventory(state);
+}
+
+export function drawKeeper(state) {
+  const g = $('keeper');
+  if (!g) return;
+  const y = FEET_Y[state.scene];
+  g.innerHTML = keeperSVG();
+  g.setAttribute('transform', `translate(${view.keeperX} ${y}) scale(${view.facing} 1)`);
+  g.classList.toggle('walking', view.walking);
+}
+
+function drawHotspots(state) {
+  const layer = $('hotspotLayer');
+  if (!layer) return;
+  layer.innerHTML = '';
+  const list = visibleHotspots(state);
+  list.forEach((h, i) => {
+    const [x, y, w, hh] = h.rect;
+    const g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'hotspot' + (i === view.focusIndex ? ' focused' : ''));
+    g.dataset.hotspot = h.id;
+    const rect = document.createElementNS(SVGNS, 'rect');
+    rect.setAttribute('x', x); rect.setAttribute('y', y);
+    rect.setAttribute('width', w); rect.setAttribute('height', hh);
+    rect.setAttribute('rx', 14);
+    rect.setAttribute('class', 'hotspot-rect');
+    g.appendChild(rect);
+    const dot = document.createElementNS(SVGNS, 'circle');
+    dot.setAttribute('cx', x + w / 2); dot.setAttribute('cy', y + 14);
+    dot.setAttribute('r', 7); dot.setAttribute('class', 'hotspot-dot');
+    g.appendChild(dot);
+    const label = document.createElementNS(SVGNS, 'g');
+    label.setAttribute('class', 'hotspot-label' + (view.labelsAlways ? ' shown' : ''));
+    const tw = h.label.length * 9.5 + 22;
+    const lx = Math.max(8, Math.min(1272 - tw, x + w / 2 - tw / 2));
+    // Labels for floor-level hotspots go above the rect, clear of the pocket strip.
+    const ly = y + 56 > 612 ? y - 44 : y + 26;
+    const bg = document.createElementNS(SVGNS, 'rect');
+    bg.setAttribute('x', lx); bg.setAttribute('y', ly);
+    bg.setAttribute('width', tw); bg.setAttribute('height', 30); bg.setAttribute('rx', 15);
+    bg.setAttribute('class', 'label-bg');
+    label.appendChild(bg);
+    const text = document.createElementNS(SVGNS, 'text');
+    text.setAttribute('x', lx + tw / 2); text.setAttribute('y', ly + 21);
+    text.setAttribute('text-anchor', 'middle'); text.setAttribute('class', 'label-text');
+    text.textContent = h.label;
+    label.appendChild(text);
+    g.appendChild(label);
+    layer.appendChild(g);
+  });
+}
+
+function renderTopbar(state) {
+  $('sceneName').textContent = SCENES[state.scene].name;
+  $('objective').textContent = objective(state);
+  const earned = stars(state).filter((x) => x.earned).length;
+  $('starCount').textContent = '★'.repeat(earned) + '☆'.repeat(4 - earned);
+}
+
+function renderInventory(state) {
+  const strip = $('inventory');
+  strip.innerHTML = '';
+  const slots = Math.max(6, state.inventory.length);
+  for (let i = 0; i < slots; i++) {
+    const item = state.inventory[i];
+    const div = document.createElement('div');
+    div.className = 'slot' + (item ? ' filled' : '') + (item && state.selected === item ? ' selected' : '');
+    if (item) {
+      div.dataset.item = item;
+      div.title = `${ITEMS[item].name} — ${ITEMS[item].hint}`;
+      div.innerHTML = `${ITEM_ICONS[item]}<span>${ITEMS[item].name}</span>`;
+      div.setAttribute('role', 'button');
+      div.setAttribute('aria-label', ITEMS[item].name);
+    } else {
+      div.innerHTML = '<span class="slot-empty">·</span>';
+    }
+    strip.appendChild(div);
+  }
+  $('selectedHint').textContent = state.selected
+    ? `Using: ${ITEMS[state.selected].name} — now click where to use it (Esc to put away)`
+    : 'Click a thing to examine it. Click an object in your pockets, then a place to use it.';
+}
+
+/** Walk the keeper to x, then call done(). Instant when `instant` (shots/autotest). */
+export function walkTo(state, x, done, instant = false) {
+  if (walkAnim) cancelAnimationFrame(walkAnim);
+  if (instant || Math.abs(view.keeperX - x) < 4) {
+    view.keeperX = x; view.walking = false;
+    drawKeeper(state);
+    done();
+    return;
+  }
+  view.facing = x >= view.keeperX ? 1 : -1;
+  view.walking = true;
+  drawKeeper(state);
+  const from = view.keeperX;
+  const dist = Math.abs(x - from);
+  const dur = Math.max(180, (dist / 300) * 1000);
+  const t0 = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    view.keeperX = from + (x - from) * p;
+    const bob = Math.abs(Math.sin(p * dist / 14)) * 5;
+    const g = $('keeper');
+    if (g) g.setAttribute('transform', `translate(${view.keeperX} ${FEET_Y[state.scene] - bob}) scale(${view.facing} 1)`);
+    if (p < 1) { walkAnim = requestAnimationFrame(step); return; }
+    view.walking = false;
+    drawKeeper(state);
+    done();
+  };
+  walkAnim = requestAnimationFrame(step);
+}
+
+export function showWin(state, seconds) {
+  $('winArt').innerHTML = winSVG();
+  const list = $('winStars');
+  list.innerHTML = stars(state)
+    .map((x) => `<li class="${x.earned ? 'earned' : 'missed'}">${x.earned ? '★' : '☆'} ${x.label}${x.earned ? '' : ' — not this night'}</li>`)
+    .join('');
+  const mm = Math.floor(seconds / 60), ss = String(seconds % 60).padStart(2, '0');
+  const timePart = seconds > 4 ? `Night kept in ${mm}:${ss} · ` : '';
+  $('winStats').textContent = `The Meridian is safe. ${timePart}${state.clicks} actions · ${stars(state).filter((x) => x.earned).length} of 4 stars.`;
+  $('winOverlay').classList.add('shown');
+}
+
+export function hideWin() { $('winOverlay').classList.remove('shown'); }
