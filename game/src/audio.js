@@ -120,6 +120,7 @@ export class Sound {
       case 'gull': this.tone(1400, 0.35, { type: 'sawtooth', gain: 0.04, slide: 800 }); this.tone(1300, 0.3, { type: 'sawtooth', gain: 0.03, slide: 750, delay: 0.4 }); break;
       case 'horn': this.tone(110, 1.4, { type: 'sawtooth', gain: 0.09 }); this.tone(165, 1.4, { type: 'sawtooth', gain: 0.05 }); this.tone(110, 1.2, { type: 'sawtooth', gain: 0.09, delay: 1.7 }); break;
       case 'steps': this.burst(0.06, { freq: 500, type: 'lowpass', gain: 0.08 }); this.burst(0.06, { freq: 500, type: 'lowpass', gain: 0.07, delay: 0.16 }); break;
+      case 'flag': this.burst(0.22, { freq: 900, type: 'bandpass', gain: 0.07 }); this.burst(0.18, { freq: 1100, type: 'bandpass', gain: 0.05, delay: 0.12 }); break;
       default: break;
     }
   }

@@ -29,7 +29,26 @@
 
 import { HOTSPOT_BY_ID, visibleHotspots } from './hotspots.js';
 import { ITEM_IDS } from './inventory.js';
-import { examineLine, SUCCESS, USE, FALLBACK, ELIAS } from './dialogue.js';
+import { examineLine, SUCCESS, USE, FALLBACK, ELIAS, signalRefusal } from './dialogue.js';
+
+/** The four signal pennants on the dock rail, in rail order. */
+export const FLAG_IDS = ['flagBlue', 'flagWhite', 'flagRed', 'flagYellow'];
+
+/** The hoist the Meridian needs: blue over white (first raised flies on top). */
+export const CORRECT_HOIST = ['flagBlue', 'flagWhite'];
+
+export function flagsCorrect(s) {
+  return s.flagsUp.length === 2 && s.flagsUp[0] === CORRECT_HOIST[0] && s.flagsUp[1] === CORRECT_HOIST[1];
+}
+
+/** Storm intensity 0..3, derived from progress: the stakes meter. */
+export function stormLevel(s) {
+  const f = s.flags;
+  if (f.lampLit) return 3;
+  if (f.lampFilled || f.lensClean) return 2;
+  if (f.stormKnown) return 1;
+  return 0;
+}
 
 export function initialState() {
   return {
@@ -39,6 +58,7 @@ export function initialState() {
     flags: {
       stormKnown: false, // logbook or radio: the Meridian needs the light
       keyHint: false, // logbook: spare key under the mat
+      signalKnown: false, // logbook's signal table: blue over white
       matLifted: false, // doormat lifted, key revealed
       cabinetUnlocked: false,
       cabinetOpen: false,
@@ -48,6 +68,7 @@ export function initialState() {
       photoSeen: false, // optional star: Mara's photograph
       catFed: false, // optional star: Marmalade fed
     },
+    flagsUp: [], // signal pennants flying, first raised on top (max two)
     taken: { key: false, oil: false, matches: false, cloth: false, shell: false, sardine: false },
     inventory: [],
     selected: null,
@@ -78,7 +99,12 @@ export function objective(s) {
   if (!f.lampFilled) return 'Fill the lamp with oil.';
   if (!f.lensClean) return 'Clean the lens with the cloth.';
   if (!f.lampLit) return 'Light the lamp with a match.';
-  return 'The light burns! Signal the Meridian from the dock.';
+  if (!flagsCorrect(s)) {
+    return f.signalKnown
+      ? 'The light burns! Hoist the warning flags at the dock — blue over white.'
+      : 'The light burns! The Meridian needs warning flags too — the logbook\'s signal table says which.';
+  }
+  return 'Blue over white flies true. Signal the Meridian from the dock.';
 }
 
 /** Stars for the win screen: one for the light, three for kindness/curiosity. */
@@ -116,10 +142,15 @@ function clickHotspot(s, id, events) {
     events.push(say(examineLine(id, s)));
     return;
   }
+  // The examine lines are read BEFORE the click changes anything: a first
+  // look must speak its first-look lines (the logbook's contents, the mat's
+  // secret), and only later clicks see the changed state.
+  const lines = examineLine(id, s);
   switch (id) {
     case 'logbook':
       s.flags.stormKnown = true;
       s.flags.keyHint = true;
+      s.flags.signalKnown = true;
       events.push({ kind: 'sound', name: 'page' });
       break;
     case 'radio':
@@ -164,19 +195,40 @@ function clickHotspot(s, id, events) {
     case 'ship':
     case 'flagpole':
       if (s.flags.lampLit) {
-        s.won = true;
-        s.selected = null;
-        events.push(say(SUCCESS.signalShip), { kind: 'sound', name: 'horn' }, { kind: 'win' });
+        if (flagsCorrect(s)) {
+          s.won = true;
+          s.selected = null;
+          events.push(say(s.flags.signalKnown ? SUCCESS.signalShip : SUCCESS.signalShipLucky), { kind: 'sound', name: 'horn' }, { kind: 'win' });
+        } else {
+          events.push(say(signalRefusal(s)));
+        }
         return;
       }
       break;
+    case 'flagBlue':
+    case 'flagWhite':
+    case 'flagRed':
+    case 'flagYellow': {
+      const at = s.flagsUp.indexOf(id);
+      if (at >= 0) {
+        s.flagsUp.splice(at, 1);
+        events.push({ kind: 'sound', name: 'flag' });
+      } else if (s.flagsUp.length < 2) {
+        s.flagsUp.push(id);
+        events.push({ kind: 'sound', name: 'flag' });
+      }
+      // Flags are the one exception to pre-read lines: their line describes
+      // the hoist as it stands AFTER the toggle.
+      events.push(say(examineLine(id, s)));
+      return;
+    }
     case 'gull':
       events.push({ kind: 'sound', name: 'gull' });
       break;
     default:
       break;
   }
-  events.push(say(examineLine(id, s)));
+  events.push(say(lines));
 }
 
 function useItem(s, item, id, events) {

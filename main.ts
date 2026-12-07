@@ -1,13 +1,16 @@
 // "The Lighthouse Keeper's Last Night" (Node 22, standard library only): a complete
 // point-and-click adventure in this directory's game/ folder — plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library, no network request).
-// Three painted SVG scenes (lamp room, cottage, dock), a walking keeper, six pocket objects,
-// a five-step puzzle chain to light the great lamp before the storm takes the SS Meridian,
-// four stars, procedural WebAudio sound, full keyboard play, and a deterministic logic core
-// (game/src/puzzles.js) that the UI, the ?autotest=1 self-playthrough, and headless state-space
-// verification all drive through one dispatch function. This program hands the game in: it copies
-// game/ and screenshots/ from beside this file to /output and writes /output/dossier.json, the
-// summary the judge reads, with the vendored make.fun library.
+// A painted cover, three painted SVG scenes (lamp room, cottage, dock) whose weather thickens
+// as the storm rises, a walking keeper with action poses (pouring oil, striking the match,
+// working the halyard), six pocket objects, and a two-act puzzle chain: light the great lamp
+// before the storm takes the SS Meridian, then hoist the warning flags — blue over white, from
+// the logbook's signal table — and signal her clear. Four stars, procedural WebAudio sound,
+// full keyboard play, and a deterministic logic core (game/src/puzzles.js) that the UI, the
+// ?autotest=1 self-playthrough, and headless state-space verification all drive through one
+// dispatch function. This program hands the game in: it copies game/ and screenshots/ from
+// beside this file to /output and writes /output/dossier.json, the summary the judge reads,
+// with the vendored make.fun library.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

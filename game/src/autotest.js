@@ -41,7 +41,21 @@ export function runAutotest(game, ctl) {
     doClick('doorOut'); // to the dock
     doClick('shell'); // star: the seashell
     doClick('gull');
-    doClick('ship'); // signal — win
+    doClick('ship'); // mistake: signal with no flags — refusal
+    doClick('flagRed'); // wrong pair, part one
+    doClick('flagYellow');
+    doClick('flagpole'); // mistake: wrong hoist — refusal
+    doClick('flagRed'); // lower both
+    doClick('flagYellow');
+    doClick('flagWhite'); // wrong order: white first
+    doClick('flagBlue');
+    doClick('ship'); // mistake: white over blue — refusal
+    doClick('flagWhite'); // lower both again
+    doClick('flagBlue');
+    doClick('flagBlue'); // blue over white, correct
+    doClick('flagWhite');
+    doClick('flagRed'); // mistake: third flag — halyard full refusal
+    doClick('flagpole'); // signal — win
   } catch (err) {
     game.errors.push(String(err && err.stack || err));
   }

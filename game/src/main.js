@@ -7,7 +7,7 @@
 
 import { initialState, dispatch } from './puzzles.js';
 import { HOTSPOT_BY_ID, visibleHotspots } from './hotspots.js';
-import { renderAll, walkTo, view, showWin, hideWin } from './render.js';
+import { renderAll, walkTo, view, showWin, hideWin, renderCover } from './render.js';
 import { Sound } from './audio.js';
 import { bindInput } from './input.js';
 import { applyShot } from './shots.js';
@@ -90,8 +90,13 @@ function maybeWin() {
 const ENTRY_X = { lamp: 200, cottage: 160, dock: 220 };
 
 export function applyAction(action) {
+  const before = game.state;
   const { state, events } = dispatch(game.state, action);
   game.state = state;
+  // Poses: Elias acts out what the logic just did (pour, light, signal).
+  if (!before.flags.lampFilled && state.flags.lampFilled) setPose('pour');
+  else if (!before.flags.lampLit && state.flags.lampLit) setPose('light');
+  else if (state.flagsUp.length > before.flagsUp.length) setPose('signal');
   let travelled = false;
   for (const ev of events) {
     if (ev.kind === 'sound') game.sound.play(ev.name);
@@ -130,10 +135,21 @@ export function beginGame() {
   applyAction({ type: 'begin' });
 }
 
+let poseToken = 0;
+function setPose(pose) {
+  view.pose = pose;
+  const token = ++poseToken;
+  if (!INSTANT) {
+    setTimeout(() => {
+      if (token === poseToken && view.pose === pose) { view.pose = 'idle'; renderAll(game.state); }
+    }, 2200);
+  }
+}
+
 export function restartGame() {
   hideWin();
   game.state = initialState();
-  view.keeperX = 640; view.focusIndex = -1;
+  view.keeperX = 640; view.focusIndex = -1; view.pose = 'idle';
   dlg.queue = []; dlg.holdLast = false;
   $('dialogue').classList.remove('shown');
   $('titleOverlay').classList.add('shown');
@@ -141,6 +157,7 @@ export function restartGame() {
 }
 
 // ---------------------------------------------------------------- boot
+renderCover();
 renderAll(game.state);
 bindInput(game, {
   handleHotspot, handleItem, advanceDialogue, beginGame, restartGame,

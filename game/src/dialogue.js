@@ -35,14 +35,15 @@ export function examineLine(id, s) {
       if (f.lensClean) return [e('Polished to a mirror shine. You could signal the moon with this.')];
       return [e('Salt film on every prism. One wipe with the lens cloth and she\'ll sing again.')];
     case 'logbook':
-      if (f.stormKnown && f.keyHint) return [e('Storm warning, Meridian due tonight, spare key under the mat. Past Elias writes a tidy log. Present Elias had better move.')];
+      if (f.stormKnown && f.keyHint) return [e('Storm warning, Meridian due tonight, spare key under the mat — and Mara\'s signal table: blue over white warns a ship off the rocks. Past Elias writes a tidy log. Present Elias had better move.')];
       return [
         n('The logbook lies open at today\'s page, in Elias\'s own careful hand.'),
         e('"Barometer falling fast. Storm by midnight. SS Meridian due past the point tonight — lamp MUST be lit." Well. That settles my evening.'),
         e('And here, underlined twice: "Spare cabinet key under the cottage mat, as always." As always. Some habits save lives.'),
+        e('Last page, in Mara\'s hand — the signal table. "Ship in the channel, rocks ahead: hoist BLUE over WHITE — keep clear, safe water to seaward." Light first, then flags. Noted.'),
       ];
     case 'radio':
-      if (f.lampLit) return [r('—all stations, the point light is burning bright and true. Meridian, you are clear of the rocks. Repeat, clear of the rocks.'), e('Hear that? That\'s the sound of a ship going home.')];
+      if (f.lampLit) return [r('—all stations, the point light is burning bright and true. Meridian, watch for the keeper\'s signal flags.'), e('Hear that? Light first, flags second, home third. Nearly there, old girl.')];
       if (f.stormKnown) return [r('—storm warning remains in force for the point. All vessels, keep well clear of the rocks until the light is shown.'), e('Until the light is shown. That\'s me. That\'s my whole job, right there.')];
       return [
         n('The radio crackles, then a voice rides in over the static.'),
@@ -64,7 +65,7 @@ export function examineLine(id, s) {
     case 'matches':
       return [e('A tin of matches, dry as a sermon. One good strike is all the lamp asks.')];
     case 'window':
-      if (f.lampLit) return [e('The beam sweeps the water, and out there the Meridian rides safe. Now — down to the dock, and signal her clear.')];
+      if (f.lampLit) return [e('The beam sweeps the water, and out there the Meridian rides in its light. Now — down to the dock: blue over white on the halyard, then signal her clear.')];
       if (f.stormKnown) return [e('Rain hammering the glass, and somewhere out in that black water, a ship full of people trusting my light. No pressure, Elias.')];
       return [e('The storm is leaning on the glass like it wants in. It can wait its turn.')];
     case 'stairsDown':
@@ -113,14 +114,19 @@ export function examineLine(id, s) {
     case 'shell':
       return [e('A perfect spiral shell, pink as dawn. Forty years of storms, and the sea still leaves presents.')];
     case 'ship':
-      if (f.lampLit) return [e('The Meridian, lit by my beam, turning for safe water. One signal from the flag pole and she\'ll know she\'s clear. Do it, Elias.')];
       if (f.stormKnown) return [e('There — her lights, low in the rain, creeping toward the point. She can\'t see the rocks. She needs my light, and she needs it soon.')];
       return [e('Lights on the water, far off. A ship, feeling her way in the dark. That\'s what the light is for.')];
     case 'flagpole':
-      if (f.lampLit) return [e('The signal halyard. One hoist of the lamp-signal and the Meridian knows the way is safe. Ready when I am.')];
-      return [e('The signal flag pole. On a night like this, flags are just wet laundry. What that ship needs is light.')];
+      if (s.flagsUp.length === 2) return [e('Two pennants flying in the storm wind. Flags alone won\'t save her, though — they need the lamp\'s light behind them before she can read a word of it.')];
+      if (s.flagsUp.length === 1) return [e('One pennant up, snapping in the wind. A signal wants two flags, and a lit lamp behind them. Half a sentence saves nobody.')];
+      return [e('The signal flag pole, halyard ready. Four pennants wait on the rail — blue, white, red, yellow. On a night like this, the right two, in the right order, are worth as much as the light.')];
     case 'doorIn':
       return [n('Back into the cottage, out of the rain.')];
+    case 'flagBlue':
+    case 'flagWhite':
+    case 'flagRed':
+    case 'flagYellow':
+      return flagExamine(id, s);
     default:
       return [e('Hm.')];
   }
@@ -138,8 +144,61 @@ export const SUCCESS = {
   lampDry: [e('Strike a match over a dry wick and all you get is a sad little flare. Oil first — the can is in the cabinet.')],
   lampDirty: [e('Light her now and she\'d glow like a candle in a jar. Clean the lens first — cloth, cottage shelf.')],
   feedCat: [c('Mrrp! Nom. Nom. Purrrr.'), e('There. Sardines for the supervisor. The storm can wait thirty seconds for that face.')],
-  signalShip: [n('The signal rises, the horn answers — two long blasts — and the Meridian turns away from the rocks into safe water.')],
+  signalShip: [n('Blue over white snaps in the beam, the horn answers — two long blasts — and the Meridian turns away from the rocks into safe water.'), e('Read you loud and clear, old girl. Mara\'s table never lied. Safe home, Meridian.')],
+  signalShipLucky: [n('Blue over white snaps in the beam, the horn answers — two long blasts — and the Meridian turns away from the rocks into safe water.'), e('Blue over white. Forty years of habit, or Mara\'s handwriting remembered at the right moment. Either way — right. Safe home, Meridian.')],
 };
+
+// ---------------------------------------------------------------------------
+// Signal flags: a flag click toggles the pennant (puzzles.js applies the
+// change), then flagExamine describes the hoist as it now stands — the
+// pennant's meaning, whether the pair is right, and what is still missing.
+// signalRefusal answers a signal attempt with the lamp lit but the hoist
+// not yet blue over white. Every branch is reachable (gate-verified).
+// ---------------------------------------------------------------------------
+const FLAG_MEANING = {
+  flagBlue: 'Blue — "keep clear."',
+  flagWhite: 'White — "safe water."',
+  flagRed: 'Red — "danger, stop where you are."',
+  flagYellow: 'Yellow — "sickness aboard."',
+};
+
+function flagExamine(id, s) {
+  const up = s.flagsUp;
+  if (!up.includes(id)) {
+    if (up.length >= 2) {
+      return [e('The halyard holds two pennants, no more. Lower one first — a signal of three flags is just laundry with ambitions.')];
+    }
+    return [e(`${FLAG_MEANING[id]} Down on the rail for now. The halyard takes two pennants, and the order they fly in is the whole message.`)];
+  }
+  if (up.length === 2) {
+    if (up[0] === 'flagBlue' && up[1] === 'flagWhite') {
+      return s.flags.lampLit
+        ? [e(`${FLAG_MEANING[id]} And there it is — blue over white, snapping in the beam. The lamp burns behind it. Signal her clear, Elias.`)]
+        : [e(`${FLAG_MEANING[id]} And there it is — blue over white, the warning this coast has flown for a hundred years. Now she needs the lamp behind it, and a signal from the pole.`)];
+    }
+    if (up[0] === 'flagWhite' && up[1] === 'flagBlue') {
+      return [e(`${FLAG_MEANING[id]} White over blue… that reads "all clear," and it isn\'t. Blue flies over white, Elias. Lower them and hoist again.`)];
+    }
+    return [e(`${FLAG_MEANING[id]} Two flags flying — but is that the warning she needs? The logbook\'s table says blue over white. This isn\'t it.`)];
+  }
+  return [e(`${FLAG_MEANING[id]} Up it goes, snapping in the wind. One more pennant below it makes a signal — choose like a keeper, Elias.`)];
+}
+
+export function signalRefusal(s) {
+  const up = s.flagsUp;
+  if (up.length === 0) {
+    return s.flags.signalKnown
+      ? [e('The light burns, but the Meridian needs the warning flags too — blue over white, hoisted at the dock rail. Light tells her where the rocks are; flags tell her what to do about it.')]
+      : [e('The light burns — but a light alone doesn\'t tell her which way safety lies. There are signal flags on the dock rail, and a signal table in the logbook. Read it, Elias.')];
+  }
+  if (up.length === 1) {
+    return [e('One flag is half a sentence, and half a sentence never steered a ship. The signal wants two pennants — blue over white.')];
+  }
+  if (up[0] === 'flagWhite' && up[1] === 'flagBlue') {
+    return [e('White over blue. Out there, that reads "all clear" — and it is anything but. Blue flies over white. Lower them, hoist again, then signal.')];
+  }
+  return [e('That hoist says the wrong thing in the wrong colours. The Meridian needs blue over white — keep clear of the rocks, safe water to seaward. Fix the flags, then signal.')];
+}
 
 // ---------------------------------------------------------------------------
 // Use-lines: USE[hotspot][item] for every non-success combination. Written
@@ -373,6 +432,38 @@ export const USE = {
     cloth: 'Wiping the door in the rain. A Sisyphean task, and I have a lamp to light.',
     shell: 'A shell by the doorstep. Home, marked in pink spiral.',
     sardine: 'Sardines at the door. Marmalade can smell them through oak. She\'s already coming.',
+  },
+  flagBlue: {
+    key: 'The blue pennant takes a halyard, not a key. Click it to hoist — blue flies first, on top.',
+    oil: 'Oil on the blue pennant would stain the one colour the Meridian must read clearly. No.',
+    matches: 'Burning the blue flag? That\'s the "keep clear" half of the signal. Absolutely not.',
+    cloth: 'Wiping the blue pennant dry. It\'s canvas in a storm, Elias. It will fly wet and read true.',
+    shell: 'A shell against the blue pennant. Pretty. The ship needs it flying, not decorated.',
+    sardine: 'Sardines on the blue flag — the gull is already circling. Hoist it clean.',
+  },
+  flagWhite: {
+    key: 'No key for the white pennant — just the halyard. It flies below the blue: blue over white.',
+    oil: 'Oil on white canvas reads as a smudge from half a mile. The Meridian needs it clean and clear.',
+    matches: 'A match near the white pennant. That\'s half the signal you\'d be burning. Away with that.',
+    cloth: 'Drying the white pennant with the lens cloth? The cloth has a lens to polish. The flag flies as it is.',
+    shell: 'A shell by the white pennant. Two pale things in the rain. Only one of them steers ships.',
+    sardine: 'Sardines on the white flag. Marmalade would hoist herself. No.',
+  },
+  flagRed: {
+    key: 'The red pennant needs no key. It needs a reason — and "stop where you are" isn\'t tonight\'s message.',
+    oil: 'Oil on the red pennant. It already says danger; it doesn\'t need to say it flammably.',
+    matches: 'Burning the red flag would be a signal of its own, and not a kind one. No.',
+    cloth: 'Wiping the red pennant. It\'s clean enough to be wrong with. Blue over white is the hoist.',
+    shell: 'A shell on the red pennant. The gull approves. The signal table does not.',
+    sardine: 'Sardines on the red flag — danger, with garnish. The Meridian needs directions, not dinner.',
+  },
+  flagYellow: {
+    key: 'The yellow pennant takes the halyard, not a key — and tonight it stays down. No sickness aboard the Meridian.',
+    oil: 'Oil on the yellow pennant. It already warns ships away; it needn\'t also be a fire hazard.',
+    matches: 'A match near the yellow flag. We are not burning the quarantine pennant for warmth.',
+    cloth: 'Wiping the yellow pennant. Clean, bright, and entirely the wrong message for tonight.',
+    shell: 'A shell against the yellow pennant. The sea\'s colours, mostly. The signal wants blue and white.',
+    sardine: 'Sardines on the yellow flag. Quarantine, but make it fishy. No — hoist blue over white.',
   },
 };
 

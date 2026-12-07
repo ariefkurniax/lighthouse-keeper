@@ -7,10 +7,10 @@
 // refreshed. Walking animation lives here too: it is presentation only —
 // the logic in puzzles.js has already decided what happens.
 
-import { stageSVG, keeperSVG, winSVG } from './scenes.js';
+import { stageSVG, keeperSVG, winSVG, coverSVG } from './scenes.js';
 import { visibleHotspots, SCENES } from './hotspots.js';
 import { ITEMS, ITEM_ICONS } from './inventory.js';
-import { objective, stars } from './puzzles.js';
+import { objective, stars, stormLevel } from './puzzles.js';
 
 const $ = (id) => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -20,13 +20,19 @@ export const view = {
   facing: 1,
   walking: false,
   focusIndex: -1,
-  labelsAlways: false, // screenshot mode: every hotspot label visible
+  pose: 'idle', // idle | pour | light | signal — set by main.js on actions
 };
 
 let walkAnim = null;
 
 /** Keeper feet baseline per scene (stage coordinates). */
 const FEET_Y = { lamp: 648, cottage: 648, dock: 652 };
+const KEEPER_SCALE = 1.3;
+
+export function renderCover() {
+  const host = $('coverArt');
+  if (host) host.innerHTML = coverSVG();
+}
 
 export function renderAll(state) {
   $('stageHost').innerHTML = stageSVG(state);
@@ -40,8 +46,8 @@ export function drawKeeper(state) {
   const g = $('keeper');
   if (!g) return;
   const y = FEET_Y[state.scene];
-  g.innerHTML = keeperSVG();
-  g.setAttribute('transform', `translate(${view.keeperX} ${y}) scale(${view.facing} 1)`);
+  g.innerHTML = keeperSVG(view.walking ? 'idle' : view.pose);
+  g.setAttribute('transform', `translate(${view.keeperX} ${y}) scale(${view.facing * KEEPER_SCALE} ${KEEPER_SCALE})`);
   g.classList.toggle('walking', view.walking);
 }
 
@@ -61,12 +67,16 @@ function drawHotspots(state) {
     rect.setAttribute('rx', 14);
     rect.setAttribute('class', 'hotspot-rect');
     g.appendChild(rect);
+    const halo = document.createElementNS(SVGNS, 'circle');
+    halo.setAttribute('cx', x + w / 2); halo.setAttribute('cy', y + 14);
+    halo.setAttribute('r', 17); halo.setAttribute('class', 'hotspot-halo');
+    g.appendChild(halo);
     const dot = document.createElementNS(SVGNS, 'circle');
     dot.setAttribute('cx', x + w / 2); dot.setAttribute('cy', y + 14);
-    dot.setAttribute('r', 7); dot.setAttribute('class', 'hotspot-dot');
+    dot.setAttribute('r', 8); dot.setAttribute('class', 'hotspot-dot');
     g.appendChild(dot);
     const label = document.createElementNS(SVGNS, 'g');
-    label.setAttribute('class', 'hotspot-label' + (view.labelsAlways ? ' shown' : ''));
+    label.setAttribute('class', 'hotspot-label');
     const tw = h.label.length * 9.5 + 22;
     const lx = Math.max(8, Math.min(1272 - tw, x + w / 2 - tw / 2));
     // Labels for floor-level hotspots go above the rect, clear of the pocket strip.
@@ -91,6 +101,14 @@ function renderTopbar(state) {
   $('objective').textContent = objective(state);
   const earned = stars(state).filter((x) => x.earned).length;
   $('starCount').textContent = '★'.repeat(earned) + '☆'.repeat(4 - earned);
+  const lvl = stormLevel(state);
+  const fill = $('stormFill');
+  if (fill) {
+    fill.style.width = `${(lvl / 3) * 100}%`;
+    fill.className = `storm-lvl-${lvl}`;
+  }
+  const meter = $('stormMeter');
+  if (meter) meter.title = ['Storm: quiet — so far', 'Storm: warning in force', 'Storm: rising fast', 'Storm: at its worst — and the light is lit'][lvl];
 }
 
 function renderInventory(state) {
@@ -128,6 +146,7 @@ export function walkTo(state, x, done, instant = false) {
   }
   view.facing = x >= view.keeperX ? 1 : -1;
   view.walking = true;
+  view.pose = 'idle';
   drawKeeper(state);
   const from = view.keeperX;
   const dist = Math.abs(x - from);
@@ -138,7 +157,7 @@ export function walkTo(state, x, done, instant = false) {
     view.keeperX = from + (x - from) * p;
     const bob = Math.abs(Math.sin(p * dist / 14)) * 5;
     const g = $('keeper');
-    if (g) g.setAttribute('transform', `translate(${view.keeperX} ${FEET_Y[state.scene] - bob}) scale(${view.facing} 1)`);
+    if (g) g.setAttribute('transform', `translate(${view.keeperX} ${FEET_Y[state.scene] - bob}) scale(${view.facing * KEEPER_SCALE} ${KEEPER_SCALE})`);
     if (p < 1) { walkAnim = requestAnimationFrame(step); return; }
     view.walking = false;
     drawKeeper(state);
