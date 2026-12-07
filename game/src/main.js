@@ -2,8 +2,7 @@
 //
 // One job: hold the live game state, turn player gestures into puzzles.js
 // actions (walking Elias to the spot first), and perform the events the
-// logic returns — dialogue with a typewriter, sounds, scene changes, the
-// win screen. All rules live in puzzles.js; this file is stage management.
+// logic returns. All rules live in puzzles.js; this is stage management.
 
 import { initialState, dispatch } from './puzzles.js';
 import { HOTSPOT_BY_ID, visibleHotspots } from './hotspots.js';
@@ -97,6 +96,7 @@ export function applyAction(action) {
   if (!before.flags.lampFilled && state.flags.lampFilled) setPose('pour');
   else if (!before.flags.lampLit && state.flags.lampLit) setPose('light');
   else if (state.flagsUp.length > before.flagsUp.length) setPose('signal');
+  else if (state.signal.flashes > before.signal.flashes || state.signal.misses > before.signal.misses) setPose('signal');
   let travelled = false;
   for (const ev of events) {
     if (ev.kind === 'sound') game.sound.play(ev.name);
@@ -125,7 +125,37 @@ export function handleHotspot(id) {
 export function handleItem(item) {
   if (!game.state.started || game.state.won) return;
   game.sound.unlock();
-  applyAction({ type: 'select', item });
+  const held = game.state.selected;
+  if (held && held !== item) {
+    // One pocket object tried on another.
+    applyAction({ type: 'use', item: held, hotspot: item });
+  } else if (held === item) {
+    // Clicking the held object again examines it (and puts it away).
+    applyAction({ type: 'use', item, hotspot: item });
+  } else {
+    applyAction({ type: 'select', item });
+  }
+}
+
+/** Open/close tonight's journal (a real state in puzzles.js). */
+export function toggleJournal() {
+  if (!game.state.started || game.state.won) return;
+  game.sound.unlock();
+  applyAction({ type: 'journal' });
+}
+
+// The beam sweep: while the lamp burns and Elias stands at the dock, the
+// beam advances one step every 450ms. The tick is a logic action, so the
+// finale's timing is the sweep the gate explores. Shots and the autotest
+// dispatch their own ticks (deterministic frames); the interval stands
+// down in INSTANT mode.
+if (!INSTANT) {
+  setInterval(() => {
+    const s = game.state;
+    if (s.started && !s.won && s.flags.lampLit && s.scene === 'dock' && !dialogueBusy()) {
+      applyAction({ type: 'tick' });
+    }
+  }, 450);
 }
 
 export function beginGame() {
@@ -160,7 +190,7 @@ export function restartGame() {
 renderCover();
 renderAll(game.state);
 bindInput(game, {
-  handleHotspot, handleItem, advanceDialogue, beginGame, restartGame,
+  handleHotspot, handleItem, advanceDialogue, beginGame, restartGame, toggleJournal,
   deselect: () => applyAction({ type: 'deselect' }),
 });
 
@@ -176,5 +206,5 @@ window.__game = {
 if (params.has('shot')) {
   applyShot(params.get('shot'), game, { applyAction, handleHotspot, showLine, queueLines, dlg });
 } else if (params.has('autotest')) {
-  runAutotest(game, { beginGame, handleHotspot, handleItem });
+  runAutotest(game, { beginGame, handleHotspot, handleItem, applyAction });
 }

@@ -1,11 +1,9 @@
 // dialogue.js — every spoken line in "The Lighthouse Keeper's Last Night".
 //
-// One job: the writing. Examine lines are state-dependent (a hotspot says
-// different things as the night unfolds); use-lines give EVERY inventory item
-// a specific, hand-written response on EVERY hotspot, so the player never
-// meets a generic shrug where a real line exists. puzzles.js owns the state
-// changes; this file only decides what is said. Pure data + pure functions,
-// importable in Node for the perfection gate.
+// One job: the writing. Examine lines are state-dependent; use-lines give
+// EVERY item a specific response on EVERY hotspot, so the player never
+// meets a generic shrug. puzzles.js owns state changes; this file only
+// decides what is said. Pure data + pure functions, gate-importable.
 
 export const ELIAS = 'Elias the Keeper';
 export const RADIO = 'Radio — Coast Guard';
@@ -17,10 +15,8 @@ const n = (text) => ({ speaker: NARRATOR, text });
 const r = (text) => ({ speaker: RADIO, text });
 const c = (text) => ({ speaker: CAT, text });
 
-// ---------------------------------------------------------------------------
-// Examine lines. Each returns an array of dialogue beats for the current
-// state. Every branch is reachable in some playthrough (gate-verified).
-// ---------------------------------------------------------------------------
+// Examine lines: dialogue beats for the current state. Every branch is
+// reachable in some playthrough (gate-verified).
 export function examineLine(id, s) {
   const f = s.flags, t = s.taken;
   switch (id) {
@@ -35,7 +31,7 @@ export function examineLine(id, s) {
       if (f.lensClean) return [e('Polished to a mirror shine. You could signal the moon with this.')];
       return [e('Salt film on every prism. One wipe with the lens cloth and she\'ll sing again.')];
     case 'logbook':
-      if (f.stormKnown && f.keyHint) return [e('Storm warning, Meridian due tonight, spare key under the mat — and Mara\'s signal table: blue over white warns a ship off the rocks. Past Elias writes a tidy log. Present Elias had better move.')];
+      if (f.stormKnown && f.keyHint) return [e('Storm warning, Meridian due tonight, spare key under the mat — and Mara\'s signal table: blue over white warns a ship off the rocks. Past Elias writes a tidy log. Present Elias had better move.'), e('Tonight\'s journal grows with every task done — Mara always said a keeper who writes it down remembers it right. The J key reads it back, if I want to see the night taking shape.')];
       return [
         n('The logbook lies open at today\'s page, in Elias\'s own careful hand.'),
         e('"Barometer falling fast. Storm by midnight. SS Meridian due past the point tonight — lamp MUST be lit." Well. That settles my evening.'),
@@ -51,7 +47,7 @@ export function examineLine(id, s) {
         e('The Meridian. Past the rocks, in this weather, with my lamp dark. Not on my watch. Not on my last night.'),
       ];
     case 'telescope':
-      if (f.lampLit) return [e('There she is — the Meridian, turning away from the rocks, safe in the beam. That\'s a sight worth forty years.')];
+      if (f.lampLit) return [e('There she is — the Meridian, holding station in the beam, waiting on my flashes. Three clean ones, Elias, each as the light crosses her. That\'s the last of the work.')];
       if (f.stormKnown) return [e('Through the rain I can just make her out — the Meridian, lights low, feeling her way toward the point. She\'s counting on me.')];
       return [e('Nothing but rain and whitecaps. The sea is putting on its angry face tonight.')];
     case 'cabinet':
@@ -65,7 +61,7 @@ export function examineLine(id, s) {
     case 'matches':
       return [e('A tin of matches, dry as a sermon. One good strike is all the lamp asks.')];
     case 'window':
-      if (f.lampLit) return [e('The beam sweeps the water, and out there the Meridian rides in its light. Now — down to the dock: blue over white on the halyard, then signal her clear.')];
+      if (f.lampLit) return [e('The beam sweeps the water, and out there the Meridian rides in its light, waiting. Now — down to the dock: blue over white on the halyard, then flash her clear, three times, as the beam crosses her.')];
       if (f.stormKnown) return [e('Rain hammering the glass, and somewhere out in that black water, a ship full of people trusting my light. No pressure, Elias.')];
       return [e('The storm is leaning on the glass like it wants in. It can wait its turn.')];
     case 'stairsDown':
@@ -132,10 +128,8 @@ export function examineLine(id, s) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Success lines: the right item on the right hotspot (puzzles.js applies the
 // matching state change). Refusal variants for the lamp live here too.
-// ---------------------------------------------------------------------------
 export const SUCCESS = {
   unlockCabinet: [e('The key turns with a sound like a small, satisfied sigh. Unlocked.')],
   fillLamp: [e('Oil glugs into the tank, and the gauge climbs like it\'s proud of itself. Full.')],
@@ -148,13 +142,9 @@ export const SUCCESS = {
   signalShipLucky: [n('Blue over white snaps in the beam, the horn answers — two long blasts — and the Meridian turns away from the rocks into safe water.'), e('Blue over white. Forty years of habit, or Mara\'s handwriting remembered at the right moment. Either way — right. Safe home, Meridian.')],
 };
 
-// ---------------------------------------------------------------------------
-// Signal flags: a flag click toggles the pennant (puzzles.js applies the
-// change), then flagExamine describes the hoist as it now stands — the
-// pennant's meaning, whether the pair is right, and what is still missing.
-// signalRefusal answers a signal attempt with the lamp lit but the hoist
-// not yet blue over white. Every branch is reachable (gate-verified).
-// ---------------------------------------------------------------------------
+// Signal flags: a flag click toggles the pennant, then flagExamine
+// describes the hoist as it now stands. signalRefusal answers a signal
+// attempt with the lamp lit but the hoist not yet blue over white.
 const FLAG_MEANING = {
   flagBlue: 'Blue — "keep clear."',
   flagWhite: 'White — "safe water."',
@@ -171,17 +161,19 @@ function flagExamine(id, s) {
     return [e(`${FLAG_MEANING[id]} Down on the rail for now. The halyard takes two pennants, and the order they fly in is the whole message.`)];
   }
   if (up.length === 2) {
+    // The hoist is read top-first, so the meaning quoted is the top
+    // pennant's — the same words whichever flag Elias just handled.
     if (up[0] === 'flagBlue' && up[1] === 'flagWhite') {
       return s.flags.lampLit
-        ? [e(`${FLAG_MEANING[id]} And there it is — blue over white, snapping in the beam. The lamp burns behind it. Signal her clear, Elias.`)]
-        : [e(`${FLAG_MEANING[id]} And there it is — blue over white, the warning this coast has flown for a hundred years. Now she needs the lamp behind it, and a signal from the pole.`)];
+        ? [e(`${FLAG_MEANING[up[0]]} And there it is — blue over white, snapping in the beam. Now the flashes: signal her as the light crosses her, three clean times. Steady hands, Elias.`)]
+        : [e(`${FLAG_MEANING[up[0]]} And there it is — blue over white, the warning this coast has flown for a hundred years. Now she needs the lamp behind it, and the flashes timed to the beam.`)];
     }
     if (up[0] === 'flagWhite' && up[1] === 'flagBlue') {
-      return [e(`${FLAG_MEANING[id]} White over blue… that reads "all clear," and it isn\'t. Blue flies over white, Elias. Lower them and hoist again.`)];
+      return [e(`${FLAG_MEANING[up[0]]} White over blue… that reads "all clear," and it isn\'t. Blue flies over white, Elias. Lower them and hoist again.`)];
     }
-    return [e(`${FLAG_MEANING[id]} Two flags flying — but is that the warning she needs? The logbook\'s table says blue over white. This isn\'t it.`)];
+    return [e(`${FLAG_MEANING[up[0]]} Two flags flying — but is that the warning she needs? The logbook\'s table says blue over white. This isn\'t it.`)];
   }
-  return [e(`${FLAG_MEANING[id]} Up it goes, snapping in the wind. One more pennant below it makes a signal — choose like a keeper, Elias.`)];
+  return [e(`${FLAG_MEANING[up[0]]} Up it goes, snapping in the wind. One more pennant below it makes a signal — choose like a keeper, Elias.`)];
 }
 
 export function signalRefusal(s) {
@@ -200,11 +192,47 @@ export function signalRefusal(s) {
   return [e('That hoist says the wrong thing in the wrong colours. The Meridian needs blue over white — keep clear of the rocks, safe water to seaward. Fix the flags, then signal.')];
 }
 
-// ---------------------------------------------------------------------------
+// The beam-signal finale: with the lamp lit and blue over white flying,
+// Elias flashes the Meridian as the sweeping beam crosses her. Three clean
+// flashes guide her in; a mistimed flash misses (the sweep always comes
+// round); after three misses a steady signal always lands. Every line
+// below is reachable (gate-verified).
+export const SIGNAL = {
+  flash1: [n('The beam crosses her bow — flash! Out on the water, a lamp answers: one blink, seen and understood.'), e('One. She read that. Two more, timed to the sweep. Patience, Elias.')],
+  flash2: [n('The beam rolls across her again — flash! Her answering lamp blinks twice, steady as a nod.'), e('Two. One more clean one and she\'s ours. Wait for the light… wait for it…')],
+  missShort: [e('Too soon — the beam hadn\'t reached her yet. The sweep comes round again; watch it cross her, then signal.')],
+  missPast: [e('Too late — the beam had already rolled past her stern. Next sweep, Elias. As it crosses her, not after.')],
+  steadyArmed: [e('Three misses. Enough dancing with the sweep. Steady signal, then: hold her in the light and send it slow and sure. It still counts. It always counted.')],
+  steadyWin: [n('No timing now — just the beam, held steady on her hull, and the flags snapping blue over white above it. Slowly, surely, the Meridian reads it and turns for safe water.'), e('There. Slow is still saved. Mara\'s table never lied, and neither did the light.')],
+  steadyWinLucky: [n('No timing now — just the beam, held steady on her hull, and the flags snapping blue over white above it. Slowly, surely, the Meridian reads it and turns for safe water.'), e('Blue over white, held steady till she read it. Forty years of habit, or Mara remembered at the right moment. Safe home, Meridian.')],
+};
+
+// Tonight's journal: each major step earns an entry; the journal overlay
+// (J) and the win screen read them back in canonical order. puzzles.js
+// decides which entries exist; the words live here.
+export const JOURNAL_ORDER = ['storm', 'key', 'cabinet', 'lamp', 'flags', 'shell', 'photo', 'cat', 'signal', 'steady'];
+
+export const JOURNAL_TEXT = {
+  storm: 'Storm warning received. The Meridian is due past the rocks tonight, and the lamp is dark. My work is clear.',
+  key: 'Spare key found under the cottage mat. As always. Some habits save lives.',
+  cabinet: 'Cabinet open — oil can and matches in hand. The whole evening in one cupboard.',
+  lamp: 'The lamp is lit. Forty years, and she still answers the match like the first night.',
+  flags: 'Blue over white hoisted on the halyard — Mara\'s signal table, kept true.',
+  shell: 'A shell from the storm, pink as dawn. The sea still leaves presents.',
+  photo: 'Mara\'s photograph, summer of \'79. "Keep the light, love." I have. Every night.',
+  cat: 'Marmalade fed and purring by the fire. The crew is content.',
+  signal: 'Three clean flashes, each as the beam crossed her. She read every one.',
+  steady: 'Signalled her clear the slow way, beam held steady. She read it anyway.',
+};
+
+export const JOURNAL_CLOSING = {
+  perfect: 'Dawn. The Meridian safe, the light kept, every kindness done. A perfect night — my last, and my best. — E.M.',
+  kept: 'Dawn. The Meridian safe and the light kept, one way or another. Forty years of nights, and not one of them lost. — E.M.',
+};
+
 // Use-lines: USE[hotspot][item] for every non-success combination. Written
 // one by one; puzzles.js falls back to a plain line only if a pair is
 // missing, and the gate proves none are.
-// ---------------------------------------------------------------------------
 export const USE = {
   lamp: {
     key: 'The key opens cabinets, not lamps. Though if the lamp had a lock, I\'d have lost that key too.',

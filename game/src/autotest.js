@@ -1,16 +1,21 @@
 // autotest.js — the keeper plays his own night, start to finish.
 //
 // One job: prove the game can be beaten through its real click handlers.
-// ?autotest=1 walks the full solution — including two instructive mistakes
-// (a match struck over a dry wick, oil waved at the lens) and every
-// optional star — using handleHotspot/handleItem exactly as a player's
-// mouse would, then publishes window.__autotest for the gate to read.
+// ?autotest=1 walks the full solution — including instructive mistakes
+// (a match struck over a dry wick, oil waved at the lens, a signal flash
+// sent before the beam arrives) and every optional star — using
+// handleHotspot/handleItem exactly as a player's mouse would, opens and
+// closes the journal along the way, times three clean flashes to the
+// sweeping beam, then publishes window.__autotest for the gate to read.
+
+import { perfectNight } from './puzzles.js';
 
 export function runAutotest(game, ctl) {
   const steps = [];
   const doClick = (id) => { steps.push(`click:${id}`); ctl.handleHotspot(id); };
   const doItem = (id) => { steps.push(`item:${id}`); ctl.handleItem(id); };
   const useOn = (item, id) => { doItem(item); doClick(id); };
+  const tick = (n) => { for (let i = 0; i < n; i++) { steps.push('tick'); ctl.applyAction({ type: 'tick' }); } };
 
   try {
     ctl.beginGame();
@@ -55,7 +60,16 @@ export function runAutotest(game, ctl) {
     doClick('flagBlue'); // blue over white, correct
     doClick('flagWhite');
     doClick('flagRed'); // mistake: third flag — halyard full refusal
-    doClick('flagpole'); // signal — win
+    steps.push('journal:open'); ctl.applyAction({ type: 'journal' }); // read the night so far
+    steps.push('journal:close'); ctl.applyAction({ type: 'journal' });
+    // The timed finale. The beam starts at phase 0 — off the ship.
+    doClick('ship'); // mistake: flash sent too soon — a miss, never a lock
+    tick(3); // phase 3 — the beam crosses her
+    doClick('ship'); // flash one
+    tick(1); // phase 4 — still on her
+    doClick('ship'); // flash two
+    tick(7); // phase 3 again
+    doClick('ship'); // flash three — win
   } catch (err) {
     game.errors.push(String(err && err.stack || err));
   }
@@ -69,6 +83,9 @@ export function runAutotest(game, ctl) {
     errors: game.errors,
     stars: s.won ? [true, s.taken.shell, s.flags.photoSeen, s.flags.catFed] : [],
     clicks: s.clicks,
+    flashes: s.signal.flashes,
+    misses: s.signal.misses,
+    perfect: perfectNight(s),
   };
-  document.title = s.won && game.errors.length === 0 ? 'AUTOTEST PASS' : 'AUTOTEST FAIL';
+  document.title = s.won && perfectNight(s) && game.errors.length === 0 ? 'AUTOTEST PASS' : 'AUTOTEST FAIL';
 }

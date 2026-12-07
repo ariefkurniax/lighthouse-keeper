@@ -1,12 +1,10 @@
 // shots.js — genuine moments, staged for the camera.
 //
-// One job: the four screenshot states. Each is reached by playing the real
-// game through its real handlers (no state is faked): the lamp-room shot
-// catches Elias mid-pour, the dock shot flies the warning flags with the
-// Meridian close in the storm, and the win shot finishes the night with
-// every star earned. Only presentation differs: one hotspot label holds
-// (the one Elias is acting on), dialogue holds its final line, and his
-// pose freezes mid-action so the camera can catch it.
+// One job: the four screenshot states, each reached by playing the real
+// game through its real handlers (no state faked): ignition in the lamp
+// room, the timed finale at the dock with two flashes home, a perfect
+// night at dawn. Only presentation differs: one label holds, dialogue
+// holds its final line, the pose freezes mid-action.
 
 import { view, renderAll } from './render.js';
 import { visibleHotspots } from './hotspots.js';
@@ -47,14 +45,17 @@ export function applyShot(name, game, ctl) {
   ctl.dlg.holdLast = true;
 
   if (name === 'lamp-room') {
+    // The ignition moment: the beam bursting through the lens.
     toLampReady();
-    use('oil', 'lamp'); // the pour itself — pose freezes mid-stream
-    view.keeperX = 505;
+    use('oil', 'lamp');
+    use('cloth', 'lens');
+    use('matches', 'lamp'); // one match — pose freezes as the light catches
+    view.keeperX = 575;
     view.facing = 1;
-    view.pose = 'pour';
+    view.pose = 'light';
     focus('lamp');
     renderAll(game.state);
-    ctl.showLine({ speaker: 'Elias the Keeper', text: 'Oil glugs into the tank, and the gauge climbs like it\'s proud of itself. Full.' });
+    ctl.showLine({ speaker: 'Narrator', text: 'One match. One breath held. And then — light, pouring out over the black water like it was never gone.' });
     return;
   }
 
@@ -67,12 +68,19 @@ export function applyShot(name, game, ctl) {
     click('doorOut');
     click('flagBlue');
     click('flagWhite'); // blue over white, flying in the beam
+    // The timed finale, caught mid-sweep: two clean flashes home, the
+    // beam on the Meridian for the third. Ticks are real logic actions.
+    const tick = () => act({ type: 'tick' });
+    tick(); tick(); tick(); // phase 3 — the beam crosses her
+    click('ship'); // flash one
+    tick(); // phase 4 — still on her
+    click('ship'); // flash two
     view.keeperX = 560;
     view.facing = 1;
     view.pose = 'signal';
     focus('ship'); // label rests on the Meridian so both pennants fly clear of it
     renderAll(game.state);
-    ctl.showLine({ speaker: 'Elias the Keeper', text: 'White — "safe water." And there it is — blue over white, snapping in the beam. The lamp burns behind it. Signal her clear, Elias.' });
+    ctl.showLine({ speaker: 'Narrator', text: 'The beam rolls across her again — flash! Her answering lamp blinks twice, steady as a nod.' });
     return;
   }
 
@@ -128,7 +136,14 @@ export function applyShot(name, game, ctl) {
     click('shell');
     click('flagBlue');
     click('flagWhite');
-    click('flagpole'); // signal — win
+    // A perfect night: three clean flashes, each as the beam crosses her.
+    const tick = () => act({ type: 'tick' });
+    tick(); tick(); tick(); // phase 3
+    click('ship'); // flash one
+    tick(); // phase 4
+    click('ship'); // flash two
+    tick(); tick(); tick(); tick(); tick(); tick(); tick(); // phase 3 again
+    click('ship'); // flash three — win
     document.getElementById('dialogue').classList.remove('shown');
     renderAll(game.state);
     return;

@@ -1,16 +1,12 @@
 // puzzles.js — the state machine of the night.
 //
 // One job: game logic, and nothing else. dispatch(state, action) is a pure
-// transition: same state + same action = same next state and same events,
-// with no randomness and no DOM. The browser UI, the autotest, and the
-// perfection gate (state-space exploration in Node) all drive this one
-// function, so what is tested is exactly what is played.
-//
-// The puzzle chain is monotonic: flags only ever turn on, items are never
-// consumed or lost, and every scene stays reachable from every other. That
-// is why the game has no soft-locks — the gate proves it by exploring the
-// whole reachable state space and checking the win is reachable from all
-// of it.
+// transition — same state + same action = same next state and events, no
+// randomness, no DOM. The UI, the autotest, and the perfection gate all
+// drive this one function, so what is tested is exactly what is played.
+// The chain is monotonic (flags only turn on, items never consumed, every
+// scene always reachable), which is why the game has no soft-locks — the
+// gate proves it over the whole reachable state space.
 //
 // Actions:
 //   { type: 'begin' }                        title -> play
@@ -19,6 +15,8 @@
 //   { type: 'select', item }                 pick an inventory item up
 //   { type: 'deselect' }                     put it back down
 //   { type: 'use', item, hotspot }           use item on hotspot
+//   { type: 'journal' }                      open/close tonight's journal
+//   { type: 'tick' }                         the beam sweeps one step (dock, lamp lit)
 //
 // Events returned for the UI to perform:
 //   { kind: 'say', lines: [{speaker, text}] }  dialogue to show
@@ -29,7 +27,7 @@
 
 import { HOTSPOT_BY_ID, visibleHotspots } from './hotspots.js';
 import { ITEM_IDS } from './inventory.js';
-import { examineLine, SUCCESS, USE, FALLBACK, ELIAS, signalRefusal } from './dialogue.js';
+import { examineLine, SUCCESS, USE, FALLBACK, ELIAS, signalRefusal, SIGNAL } from './dialogue.js';
 
 /** The four signal pennants on the dock rail, in rail order. */
 export const FLAG_IDS = ['flagBlue', 'flagWhite', 'flagRed', 'flagYellow'];
@@ -48,6 +46,47 @@ export function stormLevel(s) {
   if (f.lampFilled || f.lensClean) return 2;
   if (f.stormKnown) return 1;
   return 0;
+}
+
+// The beam-signal finale. Once the lamp burns, its beam sweeps the sea in
+// BEAM_PERIOD steps, one per tick, and ticks turn only at the dock. The
+// beam crosses the Meridian on BEAM_ON_SHIP phases — a signal sent then is
+// a clean flash; three win the night. A mistimed flash misses (the sweep
+// always comes round, so a miss never strands the game), and after
+// STEADY_AFTER misses the next signal is sent steady and always lands.
+// Phase, flashes, and misses live in state, so the gate explores the
+// finale like everything else.
+export const BEAM_PERIOD = 8;
+export const BEAM_ON_SHIP = [3, 4];
+export const FLASHES_TO_WIN = 3;
+export const STEADY_AFTER = 3;
+
+export function beamOnShip(s) {
+  return BEAM_ON_SHIP.includes(s.beamPhase);
+}
+
+/** Tonight's journal entries, derived from progress, in canonical order. */
+export function journalEntries(s) {
+  const f = s.flags, t = s.taken;
+  const has = {
+    storm: f.stormKnown,
+    key: t.key,
+    cabinet: f.cabinetOpen,
+    lamp: f.lampLit,
+    flags: flagsCorrect(s),
+    shell: t.shell,
+    photo: f.photoSeen,
+    cat: f.catFed,
+    signal: s.signal.flashes >= FLASHES_TO_WIN,
+    steady: s.won && s.signal.flashes < FLASHES_TO_WIN,
+  };
+  return ['storm', 'key', 'cabinet', 'lamp', 'flags', 'shell', 'photo', 'cat', 'signal', 'steady']
+    .filter((id) => has[id]);
+}
+
+/** A perfect night: the ship saved by three clean flashes, every star kept. */
+export function perfectNight(s) {
+  return s.won && s.signal.flashes >= FLASHES_TO_WIN && stars(s).every((x) => x.earned);
 }
 
 export function initialState() {
@@ -72,11 +111,14 @@ export function initialState() {
     taken: { key: false, oil: false, matches: false, cloth: false, shell: false, sardine: false },
     inventory: [],
     selected: null,
+    beamPhase: 0, // where the sweeping beam points, 0..BEAM_PERIOD-1 (ticks at the dock)
+    signal: { flashes: 0, misses: 0 }, // the finale: clean flashes home, mistimed attempts
+    journalOpen: false, // tonight's journal overlay
     clicks: 0,
   };
 }
 
-const clone = (s) => JSON.parse(JSON.stringify(s));
+const clone = (s) => structuredClone(s);
 const say = (lines) => ({ kind: 'say', lines });
 const one = (text) => say([{ speaker: ELIAS, text }]);
 
@@ -104,7 +146,10 @@ export function objective(s) {
       ? 'The light burns! Hoist the warning flags at the dock — blue over white.'
       : 'The light burns! The Meridian needs warning flags too — the logbook\'s signal table says which.';
   }
-  return 'Blue over white flies true. Signal the Meridian from the dock.';
+  if (s.signal.misses >= STEADY_AFTER) {
+    return 'Steady signal now: click the Meridian and hold her in the light.';
+  }
+  return `Blue over white flies true. Flash her as the beam crosses her — ${s.signal.flashes} of ${FLASHES_TO_WIN} flashes home.`;
 }
 
 /** Stars for the win screen: one for the light, three for kindness/curiosity. */
@@ -126,8 +171,15 @@ export function legalActions(s) {
   for (const item of s.inventory) {
     actions.push({ type: 'select', item });
     for (const h of visibleHotspots(s)) actions.push({ type: 'use', item, hotspot: h.id });
+    // Pocket uses: try one held object on another (or examine it by using
+    // it on itself). The pockets are always in reach, so these pairs are
+    // attemptable wherever Elias stands.
+    for (const target of s.inventory) actions.push({ type: 'use', item, hotspot: target });
   }
   if (s.selected) actions.push({ type: 'deselect' });
+  actions.push({ type: 'journal' });
+  // The beam sweeps only where the signal is sent: lamp lit, at the dock.
+  if (s.flags.lampLit && s.scene === 'dock') actions.push({ type: 'tick' });
   return actions;
 }
 
@@ -195,13 +247,8 @@ function clickHotspot(s, id, events) {
     case 'ship':
     case 'flagpole':
       if (s.flags.lampLit) {
-        if (flagsCorrect(s)) {
-          s.won = true;
-          s.selected = null;
-          events.push(say(s.flags.signalKnown ? SUCCESS.signalShip : SUCCESS.signalShipLucky), { kind: 'sound', name: 'horn' }, { kind: 'win' });
-        } else {
-          events.push(say(signalRefusal(s)));
-        }
+        if (flagsCorrect(s)) signalAttempt(s, events);
+        else events.push(say(signalRefusal(s)));
         return;
       }
       break;
@@ -229,6 +276,41 @@ function clickHotspot(s, id, events) {
       break;
   }
   events.push(say(lines));
+}
+
+/**
+ * One timed signal attempt (lamp lit, blue over white flying). A flash
+ * sent as the beam crosses the Meridian counts; three clean flashes win.
+ * A mistimed flash misses — the sweep always comes round again — and
+ * after STEADY_AFTER misses the next attempt is sent steady and always
+ * lands. No path here can strand the night.
+ */
+function signalAttempt(s, events) {
+  const sig = s.signal;
+  if (sig.misses >= STEADY_AFTER) {
+    s.won = true;
+    s.selected = null;
+    events.push(say(s.flags.signalKnown ? SIGNAL.steadyWin : SIGNAL.steadyWinLucky), { kind: 'sound', name: 'horn' }, { kind: 'win' });
+    return;
+  }
+  if (beamOnShip(s)) {
+    sig.flashes += 1;
+    if (sig.flashes >= FLASHES_TO_WIN) {
+      s.won = true;
+      s.selected = null;
+      events.push(say(s.flags.signalKnown ? SUCCESS.signalShip : SUCCESS.signalShipLucky), { kind: 'sound', name: 'horn' }, { kind: 'win' });
+    } else {
+      events.push({ kind: 'sound', name: 'flash' }, say(sig.flashes === 1 ? SIGNAL.flash1 : SIGNAL.flash2));
+    }
+    return;
+  }
+  sig.misses += 1;
+  if (sig.misses >= STEADY_AFTER) {
+    events.push({ kind: 'sound', name: 'miss' }, say(SIGNAL.steadyArmed));
+  } else {
+    const short = s.beamPhase < BEAM_ON_SHIP[0];
+    events.push({ kind: 'sound', name: 'miss' }, say(short ? SIGNAL.missShort : SIGNAL.missPast));
+  }
 }
 
 function useItem(s, item, id, events) {
@@ -315,6 +397,19 @@ export function dispatch(state, action) {
   }
   if (action.type === 'deselect') {
     s.selected = null;
+    return { state: s, events };
+  }
+  if (action.type === 'journal') {
+    s.journalOpen = !s.journalOpen;
+    if (s.journalOpen) events.push({ kind: 'sound', name: 'page' });
+    return { state: s, events };
+  }
+  if (action.type === 'tick') {
+    // One sweep step. Ticks turn only where the beam can be read: the
+    // lamp lit, Elias at the dock. Elsewhere the phase holds.
+    if (s.flags.lampLit && s.scene === 'dock') {
+      s.beamPhase = (s.beamPhase + 1) % BEAM_PERIOD;
+    }
     return { state: s, events };
   }
   if (action.type === 'click') {

@@ -1,11 +1,11 @@
 // input.js — hands and keys.
 //
-// One job: translate mouse and keyboard into game gestures. Mouse: hover a
-// hotspot to see its name, click to walk there and act; click a pocket
-// object to hold it, then click a place to use it. Keyboard: Tab or arrow
-// keys move a visible focus ring between hotspots, Enter acts, 1–9 jump
-// straight to a hotspot, Esc puts an object away, H toggles help, M mutes.
-// The game is fully playable either way, as the rules require.
+// One job: translate mouse and keyboard into game gestures. Mouse: hover
+// to see a hotspot's name, click to walk there and act; click a pocket
+// object to hold it, then a place (or another object) to use it.
+// Keyboard: Tab/arrows move a focus ring, Enter acts, 1–9 jump, Esc puts
+// an object away or closes the journal, J journal, H help, M mute. Fully
+// playable either way.
 
 import { visibleHotspots } from './hotspots.js';
 import { renderAll, view } from './render.js';
@@ -54,6 +54,8 @@ export function bindInput(game, ctl) {
 
   $('beginBtn').addEventListener('click', ctl.beginGame);
   $('againBtn').addEventListener('click', ctl.restartGame);
+  $('journalBtn').addEventListener('click', ctl.toggleJournal);
+  $('journalClose').addEventListener('click', ctl.toggleJournal);
   $('hintBtn').addEventListener('click', () => $('hintPanel').classList.toggle('shown'));
   $('hintClose').addEventListener('click', () => $('hintPanel').classList.remove('shown'));
   $('soundBtn').addEventListener('click', () => {
@@ -82,7 +84,10 @@ export function bindInput(game, ctl) {
       if (h) ctl.handleHotspot(h.id);
       else ctl.advanceDialogue();
     } else if (ev.key === 'Escape') {
-      ctl.deselect();
+      if (game.state.journalOpen) ctl.toggleJournal();
+      else ctl.deselect();
+    } else if (ev.key === 'j' || ev.key === 'J') {
+      ctl.toggleJournal();
     } else if (ev.key >= '1' && ev.key <= '9') {
       const h = list[Number(ev.key) - 1];
       if (h) { view.focusIndex = Number(ev.key) - 1; ctl.handleHotspot(h.id); }

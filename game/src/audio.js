@@ -1,10 +1,9 @@
 // audio.js — a whole soundscape from oscillators and noise.
 //
-// One job: sound, with zero audio files. Waves and wind are filtered noise
-// breathing on slow LFOs; the gull, the ship's horn, the match strike, the
-// cat's purr and every interface click are small synth recipes. Everything
-// is guarded: if WebAudio is unavailable or still locked (headless
-// screenshots), the game simply stays silent and plays on.
+// One job: sound, with zero audio files. Waves and wind are filtered
+// noise on slow LFOs; the gull, horn, match strike, purr, and clicks are
+// small synth recipes. Everything is guarded: without WebAudio the game
+// simply stays silent and plays on.
 
 export class Sound {
   constructor() {
@@ -121,6 +120,8 @@ export class Sound {
       case 'horn': this.tone(110, 1.4, { type: 'sawtooth', gain: 0.09 }); this.tone(165, 1.4, { type: 'sawtooth', gain: 0.05 }); this.tone(110, 1.2, { type: 'sawtooth', gain: 0.09, delay: 1.7 }); break;
       case 'steps': this.burst(0.06, { freq: 500, type: 'lowpass', gain: 0.08 }); this.burst(0.06, { freq: 500, type: 'lowpass', gain: 0.07, delay: 0.16 }); break;
       case 'flag': this.burst(0.22, { freq: 900, type: 'bandpass', gain: 0.07 }); this.burst(0.18, { freq: 1100, type: 'bandpass', gain: 0.05, delay: 0.12 }); break;
+      case 'flash': this.tone(1175, 0.16, { gain: 0.1 }); this.tone(1760, 0.3, { gain: 0.08, delay: 0.09 }); break;
+      case 'miss': this.tone(220, 0.28, { type: 'triangle', gain: 0.08, slide: 160 }); break;
       default: break;
     }
   }

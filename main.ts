@@ -5,7 +5,11 @@
 // as the storm rises, a walking keeper with action poses (pouring oil, striking the match,
 // working the halyard), six pocket objects, and a two-act puzzle chain: light the great lamp
 // before the storm takes the SS Meridian, then hoist the warning flags — blue over white, from
-// the logbook's signal table — and signal her clear. Four stars, procedural WebAudio sound,
+// the logbook's signal table — and flash her clear in a timed finale, signalling her as the
+// sweeping beam crosses her hull, three clean flashes home (a steady-signal fallback keeps the
+// night winnable after three misses). Tonight's journal (the J key) records each step of the
+// night and closes it on the win screen, with a "Perfect Night" ending for three clean flashes
+// and all four stars. Four stars, procedural WebAudio sound,
 // full keyboard play, and a deterministic logic core (game/src/puzzles.js) that the UI, the
 // ?autotest=1 self-playthrough, and headless state-space verification all drive through one
 // dispatch function. This program hands the game in: it copies game/ and screenshots/ from

@@ -1,16 +1,16 @@
 // render.js — state becomes pixels.
 //
 // One job: draw the current game state into the DOM. The stage SVG is
-// rebuilt from scenes.js whenever state changes (it is a pure function of
-// state), hotspot rectangles and markers are laid over it, the keeper is
-// positioned, and the inventory strip, objective line, and star counter are
-// refreshed. Walking animation lives here too: it is presentation only —
-// the logic in puzzles.js has already decided what happens.
+// rebuilt from scenes.js on every state change (a pure function of
+// state); hotspot markers, the keeper, inventory, objective, stars, and
+// journal are refreshed. Walking animation is presentation only —
+// puzzles.js has already decided what happens.
 
 import { stageSVG, keeperSVG, winSVG, coverSVG } from './scenes.js';
 import { visibleHotspots, SCENES } from './hotspots.js';
 import { ITEMS, ITEM_ICONS } from './inventory.js';
-import { objective, stars, stormLevel } from './puzzles.js';
+import { objective, stars, stormLevel, journalEntries, perfectNight, FLASHES_TO_WIN } from './puzzles.js';
+import { JOURNAL_TEXT, JOURNAL_CLOSING } from './dialogue.js';
 
 const $ = (id) => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -40,6 +40,23 @@ export function renderAll(state) {
   drawHotspots(state);
   renderTopbar(state);
   renderInventory(state);
+  renderJournal(state);
+}
+
+/**
+ * Tonight's journal overlay: the entries earned so far, read back in
+ * order. Pure presentation — entries are derived in puzzles.js.
+ */
+function renderJournal(state) {
+  const overlay = $('journalOverlay');
+  if (!overlay) return;
+  overlay.classList.toggle('shown', state.journalOpen);
+  const entries = journalEntries(state);
+  $('journalList').innerHTML = entries.length
+    ? entries.map((id) => `<li>${JOURNAL_TEXT[id]}</li>`).join('')
+    : '<li class="journal-blank">Nothing written yet. The night is young, and so is the storm.</li>';
+  const btn = $('journalBtn');
+  if (btn) btn.textContent = `Journal (J)${entries.length ? ` · ${entries.length}` : ''}`;
 }
 
 export function drawKeeper(state) {
@@ -131,8 +148,8 @@ function renderInventory(state) {
     strip.appendChild(div);
   }
   $('selectedHint').textContent = state.selected
-    ? `Using: ${ITEMS[state.selected].name} — now click where to use it (Esc to put away)`
-    : 'Click a thing to examine it. Click an object in your pockets, then a place to use it.';
+    ? `Using: ${ITEMS[state.selected].name} — click a place to use it, another pocket object to try them together, or the ${ITEMS[state.selected].name} again to examine it (Esc to put away)`
+    : 'Click a thing to examine it. Click an object in your pockets, then a place — or another object — to use it.';
 }
 
 /** Walk the keeper to x, then call done(). Instant when `instant` (shots/autotest). */
@@ -168,13 +185,25 @@ export function walkTo(state, x, done, instant = false) {
 
 export function showWin(state, seconds) {
   $('winArt').innerHTML = winSVG();
+  const perfect = perfectNight(state);
+  $('winTitle').textContent = perfect ? 'A Perfect Night' : 'The Light Holds';
   const list = $('winStars');
   list.innerHTML = stars(state)
     .map((x) => `<li class="${x.earned ? 'earned' : 'missed'}">${x.earned ? '★' : '☆'} ${x.label}${x.earned ? '' : ' — not this night'}</li>`)
     .join('');
   const mm = Math.floor(seconds / 60), ss = String(seconds % 60).padStart(2, '0');
   const timePart = seconds > 4 ? `Night kept in ${mm}:${ss} · ` : '';
-  $('winStats').textContent = `The Meridian is safe. ${timePart}${state.clicks} actions · ${stars(state).filter((x) => x.earned).length} of 4 stars.`;
+  const signalPart = state.signal.flashes >= FLASHES_TO_WIN
+    ? 'three clean flashes, each on the beam'
+    : 'a steady signal, sent slow and sure';
+  $('winStats').textContent = `The Meridian is safe — ${signalPart}. ${timePart}${state.clicks} actions · ${stars(state).filter((x) => x.earned).length} of 4 stars.`;
+  // The journal recap: tonight's entries, closed by Elias's hand.
+  const recap = $('winJournal');
+  if (recap) {
+    recap.innerHTML = journalEntries(state)
+      .map((id) => `<li>${JOURNAL_TEXT[id]}</li>`)
+      .join('') + `<li class="journal-closing">${perfect ? JOURNAL_CLOSING.perfect : JOURNAL_CLOSING.kept}</li>`;
+  }
   $('winOverlay').classList.add('shown');
 }
 

@@ -1,16 +1,13 @@
 // scenes.js — the painted world.
 //
-// One job: draw. Each scene is a layered SVG painting (gradients, wood
-// grain, stone, rain running down glass, whitecaps, light with falloff)
-// built from game state, so the cabinet really opens, the mat really
-// lifts, the signal flags really fly in the order Elias hoisted them, and
-// the great lamp really burns when he lights it. The storm itself is
-// painted from state: as the night's stakes rise, the rain thickens, the
-// barometer needle falls, and the Meridian creeps closer. The keeper is
-// one reusable figure with poses (pour, light, signal); render.js walks
-// him between stand points.
+// One job: draw. Each scene is a layered SVG painting built from game
+// state, so the cabinet really opens, the mat really lifts, the flags fly
+// in the order Elias hoisted them, and the lamp really burns. The storm
+// is painted from state too: rain thickens, the barometer falls, the
+// Meridian creeps closer. The keeper is one figure with poses; render.js
+// walks him between stand points.
 
-import { stormLevel } from './puzzles.js';
+import { stormLevel, beamOnShip, flagsCorrect, BEAM_ON_SHIP, FLASHES_TO_WIN } from './puzzles.js';
 
 const DEFS = `
 <defs>
@@ -351,6 +348,19 @@ function dock(s) {
   const shipPos = [[1030, 330, 0.95], [1010, 334, 1.0], [975, 340, 1.07], [935, 346, 1.14]][lvl];
   const rail = ['flagBlue', 'flagWhite', 'flagRed', 'flagYellow'];
   const railX = { flagBlue: 624, flagWhite: 668, flagRed: 712, flagYellow: 756 };
+  // The sweeping beam: one wedge, rotated by the logic's beam phase. The
+  // wedge crosses the Meridian on phases BEAM_ON_SHIP — exactly when a
+  // signal flash counts — so what the player sees is what the logic judges.
+  const bearing = Math.atan2(shipPos[1] + 24 - 197, shipPos[0] - 325) * 180 / Math.PI;
+  const beamAngle = bearing + (s.beamPhase - (BEAM_ON_SHIP[0] + BEAM_ON_SHIP[1]) / 2) * 6;
+  const onShip = lit && beamOnShip(s);
+  const armed = lit && flagsCorrect(s) && !s.won;
+  const pips = lit ? `<g>
+    <text x="688" y="118" text-anchor="middle" font-size="15" letter-spacing="2" fill="#cfe3f2" font-family="Georgia,serif">SIGNAL FLASHES</text>
+    ${[0, 1, 2].map((i) => `<circle cx="${652 + i * 36}" cy="140" r="11" fill="${i < s.signal.flashes ? '#ffd873' : 'rgba(16,32,54,.85)'}" stroke="#c9a227" stroke-width="2.6"/>${i < s.signal.flashes ? `<circle cx="${652 + i * 36}" cy="140" r="20" fill="url(#lampGlow)" opacity=".7"/>` : ''}`).join('')}
+    ${s.signal.misses > 0 && s.signal.misses < 3 ? `<text x="688" y="168" text-anchor="middle" font-size="13" fill="#9db8c9" font-family="Georgia,serif">${s.signal.misses} missed — the sweep comes round again</text>` : ''}
+    ${s.signal.misses >= 3 ? '<text x="688" y="168" text-anchor="middle" font-size="13" fill="#ffd873" font-family="Georgia,serif">steady signal — send it now</text>' : ''}
+  </g>` : '';
   return `
   <rect width="1280" height="720" fill="url(#skyNight)"/>
   <circle cx="1060" cy="90" r="58" fill="url(#moonGlow)"/><circle cx="1060" cy="90" r="30" fill="#e9eef5" opacity=".92"/><ellipse cx="938" cy="50" rx="82" ry="14" fill="#0b1e3a" opacity=".42" filter="url(#soft2)"/><ellipse cx="1064" cy="140" rx="98" ry="15" fill="#0b1e3a" opacity=".48" filter="url(#soft2)"/><ellipse cx="1180" cy="64" rx="64" ry="12" fill="#0b1e3a" opacity=".36" filter="url(#soft2)"/>
@@ -358,7 +368,8 @@ function dock(s) {
   ${waves(370, '#5b9bd5', 'wave-a')}${waves(420, '#3f7fb8', 'wave-b')}${waves(480, '#2c649c', 'wave-a')}
   ${whitecaps(8 + lvl * 5, 350, 545, 5)}
   ${ship(shipPos[0], shipPos[1], shipPos[2], lit)}
-  ${lit ? `<path d="M325 197 L${shipPos[0] - 60} ${shipPos[1] + 6} L${shipPos[0] - 40} ${shipPos[1] + 44} Z" fill="url(#beamGrad)" opacity=".4"/>` : ''}
+  ${onShip ? `<g class="ship-lit"><ellipse cx="${shipPos[0]}" cy="${shipPos[1] + 16}" rx="${150 * shipPos[2]}" ry="${52 * shipPos[2]}" fill="url(#lampGlow)" opacity=".85"/><ellipse cx="${shipPos[0]}" cy="${shipPos[1] + 16}" rx="${128 * shipPos[2]}" ry="${44 * shipPos[2]}" fill="none" stroke="#ffd873" stroke-width="3" opacity=".9"/></g>` : ''}
+  ${armed && onShip ? `<text x="${shipPos[0]}" y="${shipPos[1] - 88}" text-anchor="middle" font-size="21" font-weight="bold" fill="#fff3b0" font-family="Georgia,serif" class="signal-now">THE BEAM IS ON HER — SIGNAL!</text>` : ''}
   <!-- lighthouse tower -->
   <g>
     <path d="M250 560 L285 210 H365 L400 560 Z" fill="#d8dde2"/>
@@ -366,7 +377,7 @@ function dock(s) {
     <path d="M285 210 L292 560 M365 210 L358 560" stroke="#9aa6b0" stroke-width="4" opacity=".6"/>
     <rect x="278" y="180" width="94" height="34" fill="#22364f"/><circle cx="325" cy="197" r="14" fill="${lit ? '#fff3b0' : '#5b7d8f'}"/>
     <path d="M270 180 Q325 140 380 180 Z" fill="#101c2c"/>
-    ${lit ? '<circle cx="325" cy="197" r="110" fill="url(#lampGlow)"/><g class="beam-sweep" style="transform-origin:325px 197px"><path d="M325 197 L1280 90 L1280 300 Z" fill="url(#beamGrad)" opacity=".6"/></g>' : ''}
+    ${lit ? `<circle cx="325" cy="197" r="110" fill="url(#lampGlow)"/><g class="beam-wedge" style="transform: rotate(${beamAngle.toFixed(2)}deg); transform-origin: 325px 197px"><path d="M325 197 L1400 ${197 - 78} L1400 ${197 + 78} Z" fill="url(#beamGrad)" opacity="${onShip ? '.85' : '.55'}"/></g><path d="M325 197 L-80 150 L-80 250 Z" fill="url(#beamGradL)" opacity=".3"/>` : ''}
   </g>
   <!-- cottage -->
   <g><rect x="50" y="400" width="190" height="160" fill="#4a3018"/><path d="M36 402 L145 340 L254 402 Z" fill="#2c1c0e"/><rect x="86" y="430" width="52" height="52" fill="#ffd873"/><path d="M112 430 V482 M86 456 H138" stroke="#2c1c0e" stroke-width="5"/><rect x="160" y="440" width="58" height="120" fill="#3a2410"/><circle cx="172" cy="505" r="6" fill="#c9a227"/><path d="M196 352 q6 -14 0 -26 q-6 -12 2 -24" stroke="#cfe3f2" stroke-width="4" fill="none" opacity=".55"/></g>
@@ -402,41 +413,54 @@ function dock(s) {
   <path d="M1006 612 q14 -8 28 0 M1180 606 q14 -8 28 0" stroke="#dff1ff" stroke-width="3.4" fill="none" opacity=".7"/>
   ${!t.shell ? '<g transform="translate(1095 618) scale(1.3)"><circle r="26" fill="url(#lampGlow)" opacity=".55"/><path d="M0 -14 c12 2 19 11 18 21 c-1 9 -8 15 -18 15 s-17 -6 -18 -15 c-1 -10 6 -19 18 -21z" fill="#f2c4ce" stroke="#b97a8a" stroke-width="3"/><path d="M0 -7 c6 1 10 6 9 11 c-1 5 -4 8 -9 8 s-8 -3 -9 -8 c-1 -5 3 -10 9 -11z" fill="none" stroke="#d99aa8" stroke-width="2"/><circle r="3" fill="#e8a7b8"/><circle cx="16" cy="-14" r="3" fill="#fff3b0" class="glint"/></g>' : ''}
   ${waves(690, '#9fd4ff', 'wave-b')}</g>
-  ${rain(8 + lvl * 6, 1280)}`;
+  ${rain(8 + lvl * 6, 1280)}
+  ${pips}`;
 }
 
-/** The painted cover: the point at nightfall, before the lamp is lit. */
+/** The painted cover: the point at nightfall, the beam already cutting
+ *  the storm toward the Meridian — the night Elias is about to keep.
+ *  Composed around the HTML title: sky carries the words, the painting
+ *  carries the story below them. */
 export function coverSVG() {
-  return `<svg viewBox="0 0 1280 720" class="cover-art" role="img" aria-label="Painted cover: a lighthouse on dark rocks in a rising storm, a ship's lights far out at sea">
+  return `<svg viewBox="0 0 1280 720" class="cover-art" role="img" aria-label="Painted cover: a tall lighthouse on dark rocks, its beam cutting through a rising storm to a ship's lights far out at sea, the keeper with his lantern in the foreground">
   ${DEFS}
   <rect width="1280" height="720" fill="url(#skyNight)"/>
-  <circle cx="1010" cy="110" r="86" fill="url(#moonGlow)"/><circle cx="1010" cy="110" r="38" fill="#eef4fb"/>
-  <ellipse cx="858" cy="62" rx="102" ry="22" fill="#0b1e3a" opacity=".5" filter="url(#soft2)"/><ellipse cx="1122" cy="172" rx="96" ry="20" fill="#0b1e3a" opacity=".46" filter="url(#soft2)"/><ellipse cx="1012" cy="186" rx="70" ry="13" fill="#0b1e3a" opacity=".3" filter="url(#soft2)"/>
-  <ellipse cx="300" cy="80" rx="220" ry="36" fill="#0e2544" opacity=".8"/><ellipse cx="620" cy="60" rx="180" ry="30" fill="#0e2544" opacity=".7"/>
-  <rect y="430" width="1280" height="290" fill="url(#seaNight)"/>
-  ${waves(470, '#5b9bd5', 'wave-a')}${waves(540, '#3f7fb8', 'wave-b')}${waves(620, '#2c649c', 'wave-a')}
-  ${whitecaps(16, 450, 690, 11)}
-  ${ship(1005, 452, 0.8, false)}
-  <path d="M0 720 V560 L340 500 L560 545 L760 600 L1280 640 V720 Z" fill="#16222e"/>
-  <path d="M60 640 L240 560 L420 600 L340 660 L120 690 Z" fill="#1e2e3d"/>
-  <path d="M520 620 L680 580 L800 630 L700 680 L560 675 Z" fill="#1a2836"/>
-  ${waves(668, '#9fd4ff', 'wave-b')}
-  <!-- lighthouse -->
+  <circle cx="1090" cy="96" r="80" fill="url(#moonGlow)"/><circle cx="1090" cy="96" r="34" fill="#eef4fb"/>
+  <ellipse cx="940" cy="56" rx="110" ry="20" fill="#0b1e3a" opacity=".5" filter="url(#soft2)"/><ellipse cx="1160" cy="150" rx="92" ry="18" fill="#0b1e3a" opacity=".46" filter="url(#soft2)"/>
+  <ellipse cx="240" cy="70" rx="230" ry="34" fill="#0e2544" opacity=".85"/><ellipse cx="560" cy="52" rx="190" ry="28" fill="#0e2544" opacity=".75"/>
+  <ellipse cx="760" cy="120" rx="150" ry="22" fill="#0e2544" opacity=".6" filter="url(#soft2)"/>
+  <rect y="440" width="1280" height="280" fill="url(#seaNight)"/>
+  ${waves(478, '#5b9bd5', 'wave-a')}${waves(545, '#3f7fb8', 'wave-b')}${waves(622, '#2c649c', 'wave-a')}
+  ${whitecaps(18, 458, 695, 11)}
+  ${ship(1005, 456, 0.95, true)}
+  <!-- the beam, cutting the storm to the Meridian -->
+  <g class="beam-wedge" style="transform: rotate(9deg); transform-origin: 392px 322px"><path d="M392 322 L1400 252 L1400 392 Z" fill="url(#beamGrad)" opacity=".8"/></g>
+  <path d="M392 322 L-60 290 L-60 380 Z" fill="url(#beamGradL)" opacity=".32"/>
+  <ellipse cx="1010" cy="478" rx="140" ry="46" fill="url(#lampGlow)" opacity=".7"/>
+  <!-- rocks and shore -->
+  <path d="M0 720 V575 L360 505 L600 552 L820 612 L1280 652 V720 Z" fill="#141f2b"/>
+  <path d="M40 660 L250 565 L450 608 L360 672 L110 700 Z" fill="#1e2e3d"/>
+  <path d="M560 640 L730 598 L860 648 L760 692 L600 688 Z" fill="#1a2836"/>
+  ${waves(678, '#9fd4ff', 'wave-b')}
+  <!-- the lighthouse, tall enough to fill its frame -->
   <g>
-    <path d="M300 560 L338 250 H430 L468 560 Z" fill="#d8dde2"/>
-    <path d="M314 440 L454 440 L462 520 L306 520 Z" fill="#b5462e"/><path d="M326 330 L442 330 L448 400 L320 400 Z" fill="#b5462e"/>
-    <path d="M338 250 L346 560 M430 250 L422 560" stroke="#9aa6b0" stroke-width="5" opacity=".55"/>
-    <rect x="332" y="216" width="104" height="38" fill="#22364f"/><circle cx="384" cy="235" r="15" fill="#7d97a8"/>
-    <circle cx="384" cy="235" r="9" fill="#cfe3f2" opacity=".7"/>
-    <path d="M322 216 Q384 168 446 216 Z" fill="#101c2c"/>
-    <rect x="368" y="470" width="30" height="52" fill="#3a2410"/><circle cx="392" cy="498" r="4" fill="#c9a227"/>
+    <path d="M322 640 L356 348 H428 L462 640 Z" fill="#d8dde2"/>
+    <path d="M334 512 L450 512 L458 592 L326 592 Z" fill="#b5462e"/><path d="M346 408 L438 408 L444 476 L340 476 Z" fill="#b5462e"/>
+    <path d="M356 348 L364 640 M428 348 L420 640" stroke="#9aa6b0" stroke-width="5" opacity=".55"/>
+    <path d="M392 348 V640" stroke="#9aa6b0" stroke-width="3" opacity=".35"/>
+    <rect x="348" y="312" width="88" height="38" fill="#22364f"/>
+    <circle cx="392" cy="322" r="66" fill="url(#lampGlow)"/>
+    <circle cx="392" cy="322" r="17" fill="#fff3b0"/><circle cx="392" cy="322" r="9" fill="#ffffff"/>
+    <path d="M338 312 Q392 266 446 312 Z" fill="#101c2c"/>
+    <rect x="376" y="540" width="32" height="56" fill="#3a2410"/><circle cx="402" cy="570" r="4" fill="#c9a227"/>
+    <rect x="384" y="452" width="16" height="22" fill="#ffd873" opacity=".85"/>
   </g>
   <!-- cottage with one warm window -->
-  <g><rect x="500" y="478" width="170" height="96" fill="#4a3018"/><path d="M486 480 L585 426 L684 480 Z" fill="#2c1c0e"/><rect x="528" y="502" width="40" height="40" fill="#ffd873"/><path d="M548 502 V542 M528 522 H568" stroke="#2c1c0e" stroke-width="4"/><circle cx="548" cy="522" r="52" fill="url(#lampGlow)" opacity=".55"/><rect x="600" y="510" width="42" height="64" fill="#3a2410"/><path d="M620 448 q6 -14 0 -26 q-6 -12 2 -24" stroke="#cfe3f2" stroke-width="4" fill="none" opacity=".5"/></g>
-  <!-- Elias on the path, lantern lit, looking out to sea -->
-  <path d="M470 590 q120 26 260 40" stroke="#2c4258" stroke-width="10" fill="none" opacity=".8"/>
-  <g transform="translate(452 622) scale(1.02)">${keeperSVG('idle')}</g>
-  ${rain(20, 1280)}
+  <g><rect x="566" y="502" width="180" height="100" fill="#4a3018"/><path d="M550 504 L656 448 L762 504 Z" fill="#2c1c0e"/><rect x="596" y="528" width="42" height="42" fill="#ffd873"/><path d="M617 528 V570 M596 549 H638" stroke="#2c1c0e" stroke-width="4"/><circle cx="617" cy="549" r="54" fill="url(#lampGlow)" opacity=".55"/><rect x="670" y="536" width="44" height="66" fill="#3a2410"/><path d="M690 470 q6 -14 0 -26 q-6 -12 2 -24" stroke="#cfe3f2" stroke-width="4" fill="none" opacity=".5"/></g>
+  <!-- Elias in the foreground, lantern lit, looking out to sea -->
+  <path d="M470 610 q150 22 310 30" stroke="#2c4258" stroke-width="10" fill="none" opacity=".8"/>
+  <g transform="translate(468 620) scale(1.22)">${keeperSVG('idle')}</g>
+  ${rain(22, 1280)}
   <rect width="1280" height="720" fill="url(#vignette)"/>
 </svg>`;
 }
